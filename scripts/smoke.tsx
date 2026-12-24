@@ -229,6 +229,20 @@ async function main() {
   check('questline-owned fallback unlocks mint frame',
     within(mintCard.closest('article') as HTMLElement).queryByText('Unlocked') !== null);
 
+  console.log('\n[11] Design style switcher (playful → modern → pop → classic)');
+  const styleBtn = () => screen.getByTitle('Switch design style');
+  check('default design style is playful', shellClass().includes('style-playful'), shellClass());
+  fireEvent.click(styleBtn()); await sleep(20);
+  check('cycles to modern', shellClass().includes('style-modern') && !shellClass().includes('style-playful'), shellClass());
+  check('style persisted to localStorage', localStorage.getItem('questline-style') === 'modern');
+  fireEvent.click(styleBtn()); await sleep(20);
+  check('cycles to pop', shellClass().includes('style-pop'), shellClass());
+  fireEvent.click(styleBtn()); await sleep(20);
+  check('cycles to classic', shellClass().includes('style-classic') && !shellClass().includes('style-pop'), shellClass());
+  fireEvent.click(styleBtn()); await sleep(20);
+  check('wraps back to playful', shellClass().includes('style-playful'), shellClass());
+  check('style label updates', document.body.textContent?.includes('Style: Playful') === true);
+
   view.unmount();
   console.log(failures === 0 ? '\nALL SMOKE TESTS PASSED ✓' : `\n${failures} FAILURE(S) ✗`);
   process.exit(failures === 0 ? 0 : 1);
