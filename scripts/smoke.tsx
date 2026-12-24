@@ -271,6 +271,23 @@ async function main() {
   await sleep(60);
   check('reset returns to 25:00', document.querySelector('.focus-clock')?.textContent === '25:00', document.querySelector('.focus-clock')?.textContent || '');
 
+  console.log('\n[13] Keyless syllabus import (local extractor + batch preview)');
+  const ta = document.querySelector('.import-card textarea') as HTMLTextAreaElement;
+  fireEvent.change(ta, { target: { value: 'History essay — October 12\nWeekly quiz — November 3\nFinal exam on December 5' } });
+  fireEvent.click(screen.getByRole('button', { name: /Find assignments/ }));
+  await waitFor(() => screen.getByText('Import All Found Deadlines (3)'), { timeout: 4000 });
+  check('local extractor finds 3 deadlines without an API key', true);
+  check('3 effort badges rendered', document.querySelectorAll('.effort').length === 3, String(document.querySelectorAll('.effort').length));
+  check('exam tagged high effort', document.querySelectorAll('.effort.high').length >= 1, String(document.querySelectorAll('.effort.high').length));
+  check('quiz tagged low effort', document.querySelectorAll('.effort.low').length >= 1, String(document.querySelectorAll('.effort.low').length));
+  const openBefore = document.querySelectorAll('.task').length;
+  fireEvent.click(screen.getByRole('button', { name: /Import All Found Deadlines/ }));
+  await sleep(60);
+  const openAfter = document.querySelectorAll('.task').length;
+  check('batch import adds all found deadlines', openAfter === openBefore + 3, `${openBefore} -> ${openAfter}`);
+  check('preview cleared after import', screen.queryByText(/Import All Found Deadlines/) === null);
+  check('import notice shown', (screen.queryByText(/imported to your plan/) as HTMLElement) !== null);
+
   view.unmount();
   console.log(failures === 0 ? '\nALL SMOKE TESTS PASSED ✓' : `\n${failures} FAILURE(S) ✗`);
   process.exit(failures === 0 ? 0 : 1);
