@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowDownToLine, Bell, CalendarDays, Check, ChevronDown, CircleHelp, Clock3, Plus, ShieldCheck, Sparkles, Tag, Trash2, Upload, Wand2, Palette, X } from 'lucide-react';
+import { ArrowDownToLine, Bell, CalendarDays, Check, ChevronDown, CircleHelp, Clock3, Palette, Pause, Play, Plus, RotateCcw, ShieldCheck, Sparkles, Tag, Trash2, Upload, Volume2, Wand2, X } from 'lucide-react';
 type Task = { id: string; title: string; due: string; hours: number; weight: number; done: boolean; source?: string; theme?: string; studyNotes?: string; quizCount?: number; verifiedAt?: string; recurring?: 'daily' | 'weekly'; doneAt?: string; isStep?: boolean };
-type ShopItem = { id: string; name: string; kind: 'Nametag' | 'Background' | 'Frame'; cost: number; color?: string; theme?: string; style?: string; desc?: string };
+type ShopItem = { id: string; name: string; kind: 'Nametag' | 'Background' | 'Frame' | 'Skin' | 'SoundPack'; cost: number; color?: string; theme?: string; style?: string; desc?: string };
 
 /* ---------- Reward catalog ---------- */
 const NAMETAGS: ShopItem[] = [
@@ -26,6 +26,17 @@ const FRAMES: ShopItem[] = [
   { id: 'frame-sunset', name: 'Sunset pulse', kind: 'Frame', cost: 220, style: 'sunset', desc: 'Warm horizon colors.' },
   { id: 'tag-gold', name: 'Gold standard', kind: 'Frame', cost: 320, style: 'gold', desc: 'A touch of gold.' },
 ];
+const SKINS: ShopItem[] = [
+  { id: 'style-classic', name: 'Classic', kind: 'Skin', style: 'classic', cost: 0, desc: 'The original clean look.' },
+  { id: 'style-playful', name: 'Playful', kind: 'Skin', style: 'playful', cost: 0, desc: 'Stickers, blobs, and bounce.' },
+  { id: 'style-modern', name: 'Modern', kind: 'Skin', style: 'modern', cost: 150, desc: 'Frosted glass and gradients.' },
+  { id: 'style-pop', name: 'Pop', kind: 'Skin', style: 'pop', cost: 250, desc: 'Comic inks and hard shadows.' },
+];
+const SOUND_PACKS: ShopItem[] = [
+  { id: 'pack-chime', name: 'Classic chime', kind: 'SoundPack', style: 'classic', cost: 0, desc: 'The original single chime.' },
+  { id: 'pack-arcade', name: 'Arcade blips', kind: 'SoundPack', style: 'arcade', cost: 120, desc: 'A quick retro arpeggio.' },
+  { id: 'pack-lofi', name: 'Lo-fi triad', kind: 'SoundPack', style: 'lofi', cost: 180, desc: 'Warm, mellow study tones.' },
+];
 const THEME_PREVIEW: Record<string, string> = {
   'warm-paper': 'linear-gradient(135deg,#fbfcfa,#eef3ee)',
   'midnight-focus': 'linear-gradient(135deg,#0c1120,#2a3a66)',
@@ -39,6 +50,8 @@ const levelFor = (xp: number) => Math.floor(xp / 100) + 1;
 const levelName = (level: number) => level >= 10 ? 'Taskmaster' : level >= 7 ? 'Momentum maker' : level >= 4 ? 'Rising planner' : 'Novice';
 const today = () => new Date().toISOString().slice(0, 10);
 const daysFromNow = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+const FOCUS_SECS = 25 * 60;
+const fmtClock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 function getDeviceToken() { let token = localStorage.getItem('questline-device-token'); if (!token) { token = Array.from(crypto.getRandomValues(new Uint8Array(32))).map(x => x.toString(16).padStart(2, '0')).join(''); localStorage.setItem('questline-device-token', token); } return token; }
 function decodeKey(value: string) { const pad = '='.repeat((4 - value.length % 4) % 4); const raw = atob((value + pad).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(raw, c => c.charCodeAt(0)); }
 function defaultTasks(): Task[] {
@@ -51,6 +64,61 @@ function defaultTasks(): Task[] {
 }
 const dateLabel = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const timeLeft = (d: string) => { const hrs = Math.ceil((new Date(`${d}T23:59:59`).getTime() - Date.now()) / 3600000); if (hrs < 0) return 'Overdue'; if (hrs < 24) return `${Math.max(1, hrs)}h left`; if (hrs < 48) return 'Due tomorrow'; return `${Math.ceil(hrs / 24)} days left`; };
+type ParsedItem = { title: string; due: string; hours: number; weight: number; source?: string };
+
+/* ---------- keyless smart import: keyword effort tagging + local date extraction ---------- */
+const EFFORT_RULES: Array<[RegExp, { weight: number; hours: number }]> = [
+  [/\b(exam|final|midterm|thesis|dissertation|capstone)\b/i, { weight: 3, hours: 4 }],
+  [/\b(essay|paper|project|report|presentation|lab|portfolio)\b/i, { weight: 3, hours: 3 }],
+  [/\b(problem set|homework|worksheet|assignment|problem sets)\b/i, { weight: 2, hours: 2 }],
+  [/\b(quiz|reading|readings|reply|response|discussion|reflection)\b/i, { weight: 1, hours: 1 }],
+];
+function smartTag(text: string) {
+  for (const [re, v] of EFFORT_RULES) if (re.test(text)) return { ...v };
+  return { weight: 2, hours: 2 };
+}
+const effortLabel = (w: number) => (w >= 3 ? 'high' : w === 2 ? 'mid' : 'low');
+const MONTHS: Record<string, number> = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+
+/** Keyless fallback extractor — month-name ("Oct 12") and numeric ("10/12/26") dates. */
+function localExtract(text: string): ParsedItem[] {
+  const iso = (mo: number, dd: number, yy: number) => `${yy}-${String(mo).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+  const todayStr = today();
+  const lines: string[] = [];
+  for (const para of text.split(/\n+/)) for (const sent of para.split(/[.!?]+\s+/)) { const t = sent.trim(); if (t.length > 4) lines.push(t); }
+  const items: ParsedItem[] = [];
+  for (const line of lines) {
+    let due = '';
+    const m = line.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s*(\d{4}))?\b/i);
+    const n = line.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
+    if (m) {
+      const mon = MONTHS[m[1].slice(0, 3).toLowerCase()];
+      const day = parseInt(m[2], 10);
+      let year = m[3] ? parseInt(m[3], 10) : new Date().getFullYear();
+      let cand = iso(mon, day, year);
+      if (!m[3] && cand < todayStr) { year += 1; cand = iso(mon, day, year); }
+      due = cand;
+    } else if (n) {
+      const mon = parseInt(n[1], 10), day = parseInt(n[2], 10);
+      if (mon >= 1 && mon <= 12 && day >= 1 && day <= 31) {
+        let year = n[3] ? (n[3].length === 2 ? 2000 + parseInt(n[3], 10) : parseInt(n[3], 10)) : new Date().getFullYear();
+        let cand = iso(mon, day, year);
+        if (!n[3] && cand < todayStr) { year += 1; cand = iso(mon, day, year); }
+        due = cand;
+      }
+    }
+    if (!due) continue;
+    let title = line.replace(m ? m[0] : n ? n[0] : '', ' ');
+    title = title.replace(/^(due|deadline|submit|by)\s*[:\-–]\s*/i, '').replace(/^[\s\-–—•*]+/, '').replace(/[\s\-–—]+$/, '').replace(/\s{2,}/g, ' ').trim();
+    if (title.length < 3) title = 'Assignment';
+    if (title.length > 80) title = title.slice(0, 80).trim() + '…';
+    const tag = smartTag(line);
+    items.push({ title, due, hours: tag.hours, weight: tag.weight, source: line });
+    if (items.length >= 12) break;
+  }
+  return items.filter((it, i, arr) => arr.findIndex(x => x.title === it.title && x.due === it.due) === i);
+}
+
 function makeNotesQuiz(theme: string, notes: string, count: number) {
   const stops = new Set('about after again also among being could does from have into itself other should their there these thing those through under until where which while with would your this that them then than they what when will were been have make made most some such only each very'.split(' '));
   const sentences = notes.split(/[.!?\n]+/).map(s => s.trim()).filter(s => s.split(/\s+/).length >= 4);
@@ -94,6 +162,7 @@ export default function Home() {
   const [hours, setHours] = useState('2');
   const [notice, setNotice] = useState('');
   const [importText, setImportText] = useState('');
+  const [parsed, setParsed] = useState<ParsedItem[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [showSource, setShowSource] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'done'>('all');
@@ -103,7 +172,11 @@ export default function Home() {
   const [unlocked, setUnlocked] = useState<string[]>([]);
   const [equippedTag, setEquippedTag] = useState('tag-novice');
   const [equippedBg, setEquippedBg] = useState('bg-warm-paper');
+  const [equippedPack, setEquippedPack] = useState('pack-chime');
+  const [previewing, setPreviewing] = useState<{ id: string; prev: 'playful' | 'modern' | 'pop' | 'classic' } | null>(null);
   const [design, setDesign] = useState<'playful' | 'modern' | 'pop' | 'classic'>('playful');
+  const [focusLeft, setFocusLeft] = useState(FOCUS_SECS);
+  const [focusRunning, setFocusRunning] = useState(false);
   const [sound, setSound] = useState(false);
   const [celebrate, setCelebrate] = useState(false);
   const [recurring, setRecurring] = useState<'none' | 'daily' | 'weekly'>('none');
@@ -134,6 +207,7 @@ export default function Home() {
       setUnlocked(unlockedRaw ? JSON.parse(unlockedRaw) : (legacyOwned ?? []));
       setEquippedTag(localStorage.getItem('questline-equippedTag') || 'tag-novice');
       setEquippedBg(localStorage.getItem('questline-equippedBg') || 'bg-warm-paper');
+      setEquippedPack(localStorage.getItem('questline-pack') || 'pack-chime');
       const storedDesign = localStorage.getItem('questline-style');
       if (storedDesign === 'playful' || storedDesign === 'modern' || storedDesign === 'pop' || storedDesign === 'classic') setDesign(storedDesign);
       setSound(localStorage.getItem('questline-sound') === 'true');
@@ -149,9 +223,10 @@ export default function Home() {
       localStorage.setItem('questline-equippedTag', equippedTag);
       localStorage.setItem('questline-equippedBg', equippedBg);
       localStorage.setItem('questline-style', design);
+      localStorage.setItem('questline-pack', equippedPack);
       localStorage.setItem('questline-sound', String(sound));
     }
-  }, [tasks, xp, streakDays, unlocked, equippedTag, equippedBg, design, sound, loaded]);
+  }, [tasks, xp, streakDays, unlocked, equippedTag, equippedBg, design, equippedPack, sound, loaded]);
   useEffect(() => { if (loaded) setTasks(p => p.map(t => t.recurring && t.done && t.doneAt && t.doneAt < today() ? { ...t, done: false, verifiedAt: undefined } : t)); }, [loaded]);
   useEffect(() => {
     if (loaded && 'setAppBadge' in navigator) {
@@ -175,6 +250,21 @@ export default function Home() {
     const subHolder = (window as any).__questlinePushSub; if (!subHolder) return;
     fetch('/api/push/subscribe', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${getDeviceToken()}` }, body: JSON.stringify({ subscription: subHolder, tasks: tasks.map(t => ({ id: t.id, title: t.title, dueAt: new Date(`${t.due}T23:59:59`).toISOString(), done: t.done })) }) }).catch(() => { });
   }, [tasks, pushState]);
+  useEffect(() => {
+    if (!focusRunning) return;
+    const id = setInterval(() => setFocusLeft(v => (v > 0 ? v - 1 : 0)), 1000);
+    return () => clearInterval(id);
+  }, [focusRunning]);
+  useEffect(() => {
+    if (focusRunning && focusLeft === 0) {
+      setFocusRunning(false);
+      setXp(v => v + 25);
+      playTone();
+      setCelebrate(true); setTimeout(() => setCelebrate(false), 1000);
+      setNotice('Focus Quest complete! +25 XP earned.');
+      setTimeout(() => setNotice(''), 4000);
+    }
+  }, [focusLeft, focusRunning]);
 
   const open = tasks.filter(t => !t.done);
   const streak = useMemo(() => {
@@ -182,6 +272,18 @@ export default function Home() {
     while (true) { const key = d.toISOString().slice(0, 10); if (!streakDays.includes(key)) { if (n === 0) { d.setDate(d.getDate() - 1); if (!streakDays.includes(d.toISOString().slice(0, 10))) break; continue; } break; } n++; d.setDate(d.getDate() - 1); }
     return n;
   }, [streakDays]);
+  const heat = useMemo(() => {
+    const out: { date: string; count: number; streak: boolean; level: number }[] = [];
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date(); d.setDate(d.getDate() - i);
+      const date = d.toISOString().slice(0, 10);
+      const count = tasks.filter(t => t.doneAt === date).length;
+      const streak = streakDays.includes(date);
+      const level = count === 0 ? (streak ? 1 : 0) : count === 1 ? 2 : 3;
+      out.push({ date, count, streak, level });
+    }
+    return out;
+  }, [tasks, streakDays]);
   const currentLevel = levelFor(xp);
   const next = useMemo(() => [...open].sort((a, b) => a.due.localeCompare(b.due))[0], [open]);
   const filtered = filter === 'done' ? tasks.filter(t => t.done) : tasks.filter(t => !t.done);
@@ -212,7 +314,25 @@ export default function Home() {
     setNotice(splitSteps ? `Added “${base.title}” with ${extra.length} daily steps.` : 'Task added. Your plan is ready.');
     setTimeout(() => setNotice(''), 3500);
   }
-  function playTone() { if (!sound) return; try { const ctx = new AudioContext(); const osc = ctx.createOscillator(), gain = ctx.createGain(); osc.connect(gain); gain.connect(ctx.destination); osc.frequency.value = 880; gain.gain.setValueAtTime(.08, ctx.currentTime); gain.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + .18); osc.start(); osc.stop(ctx.currentTime + .18); } catch { } }
+  function playTone() {
+    if (!sound) return;
+    try {
+      const ctx = new AudioContext();
+      const pack = equippedPack === 'pack-arcade' ? 'arcade' : equippedPack === 'pack-lofi' ? 'lofi' : 'classic';
+      const notes = pack === 'arcade' ? [880, 1174, 1568] : pack === 'lofi' ? [523, 659, 784] : [880];
+      notes.forEach((freq, i) => {
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.type = pack === 'arcade' ? 'square' : 'sine';
+        const t0 = ctx.currentTime + i * (pack === 'arcade' ? .07 : 0);
+        const dur = pack === 'lofi' ? .4 : pack === 'arcade' ? .09 : .18;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(.08, t0);
+        gain.gain.exponentialRampToValueAtTime(.001, t0 + dur);
+        osc.start(t0); osc.stop(t0 + dur + .02);
+      });
+    } catch { }
+  }
   function toggle(id: string) { const task = tasks.find(t => t.id === id); if (task?.done) setTasks(p => p.map(t => t.id === id ? { ...t, done: false } : t)); }
   function quickComplete(id: string) {
     const task = tasks.find(t => t.id === id); if (!task || task.done) return;
@@ -276,7 +396,7 @@ export default function Home() {
     if (passed && quizTaskId) setTimeout(() => verifyPass(quizTaskId), 500);
   }
   function purchase(item: ShopItem) {
-    const has = unlocked.includes(item.id);
+    const has = item.cost === 0 || unlocked.includes(item.id);
     if (has) { equip(item); setNotice(`${item.name} equipped.`); setTimeout(() => setNotice(''), 3000); return; }
     if (xp < item.cost) { setNotice('Keep completing tasks to unlock this.'); setTimeout(() => setNotice(''), 3000); return; }
     setXp(x => x - item.cost);
@@ -288,6 +408,8 @@ export default function Home() {
   function equip(item: ShopItem) {
     if (item.kind === 'Nametag') setEquippedTag(item.id);
     else if (item.kind === 'Background') setEquippedBg(item.id);
+    else if (item.kind === 'Skin') { setDesign(((item.style || 'classic') as 'playful' | 'modern' | 'pop' | 'classic')); setPreviewing(null); }
+    else if (item.kind === 'SoundPack') setEquippedPack(item.id);
   }
   async function enablePush() {
     setPushBusy(true);
@@ -317,7 +439,7 @@ export default function Home() {
     finally { setPushBusy(false); setTimeout(() => setNotice(''), 3500); }
   }
   function exportPlan() {
-    const data = { version: 2, exportedAt: new Date().toISOString(), tasks, xp, streakDays, unlockedItems: unlocked, equippedTag, equippedBg, sound };
+    const data = { version: 2, exportedAt: new Date().toISOString(), tasks, xp, streakDays, unlockedItems: unlocked, equippedTag, equippedBg, style: design, soundPack: equippedPack, sound };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'questline-plan.json'; a.click(); URL.revokeObjectURL(a.href);
   }
@@ -335,6 +457,8 @@ export default function Home() {
         else if (Array.isArray(data.owned)) setUnlocked(data.owned);
         if (typeof data.equippedTag === 'string') setEquippedTag(data.equippedTag);
         if (typeof data.equippedBg === 'string') setEquippedBg(data.equippedBg);
+        if (data.style === 'playful' || data.style === 'modern' || data.style === 'pop' || data.style === 'classic') setDesign(data.style);
+        if (typeof data.soundPack === 'string') setEquippedPack(data.soundPack);
         if (typeof data.sound === 'boolean') setSound(data.sound);
         setNotice('Plan imported — your progress is restored.');
       } catch { setNotice('Could not read that file. Make sure it’s a QuestLine export.'); }
@@ -344,16 +468,36 @@ export default function Home() {
   }
   async function parseText() {
     if (!importText.trim()) return; setBusy(true);
+    let items: ParsedItem[] = [];
     try {
       const token = getDeviceToken();
       const r = await fetch('/api/import/parse', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ text: importText }) });
       const data = await r.json();
-      if (!r.ok) throw new Error(data.error || 'Could not import.');
-      const created = (data.items || []).filter((x: any) => x.title && x.dueDate).map((x: any) => ({ id: crypto.randomUUID(), title: x.title, due: x.dueDate, hours: x.effortHours || 2, weight: x.weight || 2, done: false, source: x.sourceText, theme: x.title, studyNotes: x.sourceText, quizCount: 3 }));
-      if (created.length) { setTasks(p => [...created, ...p]); setNotice(`${created.length} assignment${created.length === 1 ? '' : 's'} found. Check the extracted details.`); setImportText(''); }
-      else setNotice('No dated assignments found — add one manually.');
-    } catch (e: any) { setNotice(e.message || 'AI import unavailable. Manual entry always works.'); }
-    finally { setBusy(false); setTimeout(() => setNotice(''), 5000); }
+      if (r.ok && Array.isArray(data.items)) {
+        items = data.items.filter((x: any) => x.title && x.dueDate).map((x: any) => {
+          const tag = smartTag(`${x.title} ${x.sourceText || ''}`);
+          return { title: String(x.title).slice(0, 80), due: x.dueDate, hours: x.effortHours || tag.hours, weight: x.weight || tag.weight, source: x.sourceText || importText.slice(0, 400) } as ParsedItem;
+        });
+      }
+    } catch { /* no API key or offline — the local extractor below takes over */ }
+    if (!items.length) items = localExtract(importText);
+    setBusy(false);
+    if (!items.length) {
+      setNotice('No dated assignments found — try lines like “Essay draft — Oct 12”.');
+      setTimeout(() => setNotice(''), 4500);
+      return;
+    }
+    setParsed(items);
+    setNotice(`${items.length} deadline${items.length === 1 ? '' : 's'} found — review, then import all.`);
+    setTimeout(() => setNotice(''), 4000);
+  }
+  function importParsed() {
+    if (!parsed || !parsed.length) return;
+    const created = parsed.map(p => ({ id: crypto.randomUUID(), title: p.title, due: p.due, hours: p.hours, weight: p.weight, done: false, source: p.source || importText.slice(0, 600), theme: p.title, studyNotes: p.source || importText.slice(0, 600), quizCount: 3 }));
+    setTasks(t => [...created, ...t]);
+    setParsed(null); setImportText('');
+    setNotice(`${created.length} assignment${created.length === 1 ? '' : 's'} imported to your plan.`);
+    setTimeout(() => setNotice(''), 4000);
   }
   function loadDemo() {
     const last4 = [0, 1, 2, 3].map(i => { const d = new Date(); d.setDate(d.getDate() - i); return d.toISOString().slice(0, 10); });
@@ -372,9 +516,18 @@ export default function Home() {
     setTimeout(() => setNotice(''), 4500);
   }
 
-  const designOrder: Array<'playful' | 'modern' | 'pop' | 'classic'> = ['playful', 'modern', 'pop', 'classic'];
   const designLabel = { playful: 'Playful', modern: 'Modern', pop: 'Pop', classic: 'Classic' }[design];
-  function cycleDesign() { setDesign(d => designOrder[(designOrder.indexOf(d) + 1) % designOrder.length]); playTone(); }
+  function cycleDesign() {
+    const ownedStyles = SKINS.filter(sk => sk.cost === 0 || unlocked.includes(sk.id)).map(sk => sk.style) as Array<'playful' | 'modern' | 'pop' | 'classic'>;
+    const base = previewing ? previewing.prev : design;
+    const idx = Math.max(0, ownedStyles.indexOf(base));
+    setDesign(ownedStyles[(idx + 1) % ownedStyles.length]);
+    setPreviewing(null);
+    playTone();
+  }
+  function startPreview(item: ShopItem) { setPreviewing(p => ({ id: item.id, prev: p ? p.prev : design })); setDesign(((item.style || 'classic') as 'playful' | 'modern' | 'pop' | 'classic')); }
+  function exitPreview() { if (!previewing) return; setDesign(previewing.prev); setPreviewing(null); }
+  function resetFocus() { setFocusRunning(false); setFocusLeft(FOCUS_SECS); }
 
   return <main className={`shell theme-${activeBg} style-${design}`}>
     <aside className="sidebar">
@@ -395,8 +548,8 @@ export default function Home() {
       <header>
         <div className="date-kicker">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</div>
         <div className="header-actions">
-          <button className="demo-btn" onClick={loadDemo} title="Load a sample semester"><Wand2 size={16} /> <span>Try demo</span></button>
-          <button className="sound-toggle" onClick={cycleDesign} title="Switch design style"><Palette size={14} /> <span>Style: {designLabel}</span></button>
+          {previewing && <button className="sound-toggle preview-chip on" onClick={exitPreview} title="Exit style preview"><span>Preview: {designLabel} </span><X size={13} /></button>}
+          <button className="sound-toggle" onClick={cycleDesign} title="Switch design style (owned skins only)"><Palette size={14} /> <span>Style: {designLabel}</span></button>
           <button className={`sound-toggle ${pushState === 'ready' ? 'on' : ''}`} onClick={pushState === 'ready' ? disablePush : enablePush} disabled={pushBusy || pushState === 'unsupported'} title={pushState === 'unsupported' ? 'Install Chrome on Android to enable web push' : undefined}>{pushState === 'ready' ? '🔔' : pushState === 'setup-required' ? '⚙' : '♧'} <span>{pushBusy ? 'Working…' : pushState === 'ready' ? 'Reminders on' : pushState === 'unsupported' ? 'No push support' : pushState === 'setup-required' ? 'Server setup needed' : 'Enable reminders'}</span></button>
           <button className={`sound-toggle ${sound ? 'on' : ''}`} onClick={() => setSound(v => !v)} title="Toggle sound effects">{sound ? '♫' : '♪'} <span>Sound {sound ? 'on' : 'off'}</span></button>
           <button className="icon-btn" title="In-app deadline reminders"><Bell size={18} /><i /></button>
@@ -409,6 +562,8 @@ export default function Home() {
           <span>Level {currentLevel} · {levelName(currentLevel)}</span>
           <span className="player-tag" style={{ background: activeTag.color }}>{activeTag.name}</span>
           <div className="xp-track"><i style={{ width: `${xp % 100}%` }} /></div>
+          <span className="heat-cap">LAST 14 DAYS</span>
+          <div className="heat-row" aria-label="Last 14 days activity">{heat.map(d => <i key={d.date} className={`heat l${d.level}`} title={`${d.date} · ${d.count ? `${d.count} completed` : d.streak ? 'streak day' : 'no activity'}`} />)}</div>
         </div>
         <div className="xp-count"><b>{xp} XP</b><span>{streak} day streak {streak >= 5 ? '⚡' : ''}</span></div>
       </div>
@@ -426,7 +581,7 @@ export default function Home() {
           <div className="summary-divider" />
           <div><span className="summary-label">NEXT DEADLINE</span><strong>{next ? dateLabel(next.due) : 'All clear'}{next && <small> · {next.title}</small>}</strong></div>
           <div className="summary-divider" />
-          <div><span className="summary-label">TODAY’S FOCUS</span><strong>{open.length ? `${Math.min(2, open.length)} small steps` : 'Take a breather'}</strong></div>
+          <div><span className="summary-label">TODAY’S FOCUS</span><div className="focus-timer-row"><strong className="focus-clock">{fmtClock(focusLeft)}</strong><button className="focus-play" onClick={() => (focusLeft === 0 ? resetFocus() : setFocusRunning(r => !r))} aria-label={focusLeft === 0 ? 'Reset focus quest' : focusRunning ? 'Pause focus quest' : 'Start focus quest'}>{focusLeft === 0 ? <RotateCcw size={13} /> : focusRunning ? <Pause size={13} /> : <Play size={13} />}</button>{focusLeft !== FOCUS_SECS && focusLeft !== 0 && <button className="focus-play ghost" onClick={resetFocus} aria-label="Reset focus quest"><RotateCcw size={12} /></button>}</div><small className="focus-hint">Focus Quest · +25 XP</small></div>
         </div>
         <div className="section-head">
           <div><h2>On your radar</h2><p>Weighted by effort and time left, with a buffer before every due date.</p></div>
@@ -489,7 +644,19 @@ export default function Home() {
             <div><b>Have a syllabus?</b><p>Paste assignment text and we’ll help find the deadlines.</p></div>
             <span className="optional">OPTIONAL</span>
           </div>
-          <textarea value={importText} onChange={e => setImportText(e.target.value)} placeholder="Paste text from your course page, syllabus, or assignment sheet…" />
+          <textarea value={importText} onChange={e => { setImportText(e.target.value); if (parsed) setParsed(null); }} placeholder="Paste text from your course page, syllabus, or assignment sheet…" />
+          {parsed && <div className="parsed-wrap"><div className="parsed-list">{parsed.map((p, i) => (
+            <div className="parsed-row" key={i}>
+              <span className={`effort ${effortLabel(p.weight)}`}>{p.weight >= 3 ? 'High' : p.weight === 2 ? 'Medium' : 'Low'}</span>
+              <b>{p.title}</b>
+              <span className="parsed-date">{dateLabel(p.due)}</span>
+              <span className="parsed-hours">{p.hours}h</span>
+            </div>
+          ))}</div>
+          <div className="parsed-actions">
+            <button className="primary" onClick={importParsed}>Import All Found Deadlines ({parsed.length}) <Check size={15} /></button>
+            <button className="parse-btn" onClick={() => setParsed(null)}>Discard</button>
+          </div></div>}
           <div className="import-foot">
             <span><CircleHelp size={14} /> Check every date before you rely on it. Manual entry always works.</span>
             <button className="parse-btn" disabled={busy || !importText.trim()} onClick={parseText}><Upload size={14} />{busy ? 'Reading…' : 'Find assignments'}</button>
@@ -529,6 +696,49 @@ export default function Home() {
                 <b>{item.name}</b>
                 <div className="item-requirement">{item.cost === 0 ? 'Free' : `${item.cost} XP`}</div>
                 <button disabled={equipped || (!has && locked)} onClick={() => purchase(item)}>{has ? (equipped ? 'Equipped' : 'Equip') : `Unlock for ${item.cost} XP`}</button>
+              </div>
+            </article>;
+          })}</div>
+        </div>
+
+        <div className="shop-section">
+          <div className="shop-section-title"><Palette size={14} /> Design skins</div>
+          <div className="shop-grid">{SKINS.map(item => {
+            const has = item.cost === 0 || unlocked.includes(item.id);
+            const equipped = design === item.style && !previewing;
+            const previewingThis = previewing?.id === item.id;
+            const locked = xp < item.cost;
+            return <article className={`shop-item ${!has && locked ? 'locked' : ''} ${equipped || previewingThis ? 'is-equipped' : ''}`} key={item.id}>
+              <div className={`skin-preview ${item.style}`}><span>{item.name}</span></div>
+              <div className="shop-item-body">
+                <span className="item-kind">Skin</span>
+                <b>{item.name}</b>
+                <div className="item-requirement">{item.cost === 0 ? 'Free' : `${item.cost} XP`}</div>
+                <div className="item-actions">
+                  <button disabled={equipped || (!has && locked)} onClick={() => purchase(item)}>{has ? (equipped ? 'Equipped' : 'Equip') : `Unlock for ${item.cost} XP`}</button>
+                  {!equipped && <button className="preview-btn" onClick={() => startPreview(item)}>{previewingThis ? 'Exit preview' : 'Preview'}</button>}
+                </div>
+              </div>
+            </article>;
+          })}</div>
+        </div>
+
+        <div className="shop-section">
+          <div className="shop-section-title"><Volume2 size={14} /> Sound packs</div>
+          <div className="shop-grid">{SOUND_PACKS.map(item => {
+            const has = item.cost === 0 || unlocked.includes(item.id);
+            const equipped = equippedPack === item.id;
+            const locked = xp < item.cost;
+            return <article className={`shop-item ${!has && locked ? 'locked' : ''} ${equipped ? 'is-equipped' : ''}`} key={item.id}>
+              <div className="sound-preview">{item.style === 'arcade' ? '🎮' : item.style === 'lofi' ? '🎧' : '🔔'}</div>
+              <div className="shop-item-body">
+                <span className="item-kind">Sound pack</span>
+                <b>{item.name}</b>
+                <div className="item-requirement">{item.cost === 0 ? 'Free' : `${item.cost} XP`}</div>
+                <div className="item-actions">
+                  <button disabled={equipped || (!has && locked)} onClick={() => purchase(item)}>{has ? (equipped ? 'Equipped' : 'Equip') : `Unlock for ${item.cost} XP`}</button>
+                  {has && <button className="preview-btn" onClick={() => { const prevPack = equippedPack; setEquippedPack(item.id); playTone(); setTimeout(() => setEquippedPack(prevPack), 600); }}>Play</button>}
+                </div>
               </div>
             </article>;
           })}</div>

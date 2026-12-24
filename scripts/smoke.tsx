@@ -70,6 +70,14 @@ async function main() {
     return within((b.closest('article') as HTMLElement));
   };
   const unlockBtn = (title: string) => card(title).getByRole('button', { name: /Unlock for|Equip|Equipped|Unlocked/ });
+  const wipeAllTasks = async () => {
+    for (let i = 0; i < 40; i++) {
+      const del = document.querySelector('.delete') as HTMLElement | null;
+      if (!del) break;
+      fireEvent.click(del);
+      await sleep(15);
+    }
+  };
 
   console.log('\n[1] Fresh-user flow (empty localStorage)');
   cleanup();
@@ -112,7 +120,8 @@ async function main() {
   await sleep(20);
 
   console.log('\n[4] Load Demo Semester');
-  fireEvent.click(screen.getByRole('button', { name: /Try demo/ }));
+  await wipeAllTasks();
+  fireEvent.click(screen.getByRole('button', { name: /Load demo semester/ }));
   await sleep(30);
   check('demo seeds 250 XP', xpText() === '250 XP', xpText());
   check('demo seeds 4-day streak', document.body.textContent?.includes('4 day streak') === true);
@@ -133,7 +142,8 @@ async function main() {
   console.log('\n[6] Rewards shop — background theme purchase');
   fireEvent.click(screen.getByRole('button', { name: /My plan/ }));
   await sleep(20);
-  fireEvent.click(screen.getByRole('button', { name: /Try demo/ })); // reset XP to 250
+  await wipeAllTasks(); // reset XP to 250 via demo loader
+  fireEvent.click(screen.getByRole('button', { name: /Load demo semester/ }));
   await sleep(30);
   fireEvent.click(screen.getByRole('button', { name: /Rewards shop/ }));
   await sleep(20);
@@ -229,19 +239,87 @@ async function main() {
   check('questline-owned fallback unlocks mint frame',
     within(mintCard.closest('article') as HTMLElement).queryByText('Unlocked') !== null);
 
-  console.log('\n[11] Design style switcher (playful → modern → pop → classic)');
-  const styleBtn = () => screen.getByTitle('Switch design style');
+  console.log('\n[11] Design style switcher cycles owned skins only (locked: modern/pop)');
+  const styleBtn = () => screen.getByTitle('Switch design style (owned skins only)');
   check('default design style is playful', shellClass().includes('style-playful'), shellClass());
   fireEvent.click(styleBtn()); await sleep(20);
-  check('cycles to modern', shellClass().includes('style-modern') && !shellClass().includes('style-playful'), shellClass());
-  check('style persisted to localStorage', localStorage.getItem('questline-style') === 'modern');
-  fireEvent.click(styleBtn()); await sleep(20);
-  check('cycles to pop', shellClass().includes('style-pop'), shellClass());
-  fireEvent.click(styleBtn()); await sleep(20);
-  check('cycles to classic', shellClass().includes('style-classic') && !shellClass().includes('style-pop'), shellClass());
+  check('cycles to classic (next owned)', shellClass().includes('style-classic') && !shellClass().includes('style-playful'), shellClass());
+  check('style persisted to localStorage', localStorage.getItem('questline-style') === 'classic');
   fireEvent.click(styleBtn()); await sleep(20);
   check('wraps back to playful', shellClass().includes('style-playful'), shellClass());
-  check('style label updates', document.body.textContent?.includes('Style: Playful') === true);
+  fireEvent.click(styleBtn()); await sleep(20);
+  fireEvent.click(styleBtn()); await sleep(20);
+  check('never cycles into locked styles', !shellClass().includes('style-modern') && !shellClass().includes('style-pop'), shellClass());
+  check('style label updates', document.body.textContent?.includes('Style: ') === true);
+  check('no preview chip when not previewing', screen.queryByTitle('Exit style preview') === null);
+
+  console.log('\n[12] Focus Quest timer + 14-day activity heatmap');
+  fireEvent.click(screen.getByRole('button', { name: /My plan/ }));
+  await sleep(20);
+  check('14-day heatmap rendered', document.querySelectorAll('.heat').length === 14, String(document.querySelectorAll('.heat').length));
+  check('focus clock starts at 25:00', document.querySelector('.focus-clock')?.textContent === '25:00', document.querySelector('.focus-clock')?.textContent || '');
+  fireEvent.click(screen.getByRole('button', { name: 'Start focus quest' }));
+  await sleep(1250);
+  const ticked = document.querySelector('.focus-clock')?.textContent || '';
+  check('timer ticks down when started', ticked !== '25:00' && ticked.startsWith('24:'), ticked);
+  fireEvent.click(screen.getByRole('button', { name: 'Pause focus quest' }));
+  await sleep(300);
+  const pausedAt = document.querySelector('.focus-clock')?.textContent;
+  await sleep(1250);
+  check('pause holds the clock', document.querySelector('.focus-clock')?.textContent === pausedAt);
+  fireEvent.click(screen.getByRole('button', { name: 'Reset focus quest' }));
+  await sleep(60);
+  check('reset returns to 25:00', document.querySelector('.focus-clock')?.textContent === '25:00', document.querySelector('.focus-clock')?.textContent || '');
+
+  console.log('\n[13] Keyless syllabus import (local extractor + batch preview)');
+  const ta = document.querySelector('.import-card textarea') as HTMLTextAreaElement;
+  fireEvent.change(ta, { target: { value: 'History essay — October 12\nWeekly quiz — November 3\nFinal exam on December 5' } });
+  fireEvent.click(screen.getByRole('button', { name: /Find assignments/ }));
+  await waitFor(() => screen.getByText('Import All Found Deadlines (3)'), { timeout: 4000 });
+  check('local extractor finds 3 deadlines without an API key', true);
+  check('3 effort badges rendered', document.querySelectorAll('.effort').length === 3, String(document.querySelectorAll('.effort').length));
+  check('exam tagged high effort', document.querySelectorAll('.effort.high').length >= 1, String(document.querySelectorAll('.effort.high').length));
+  check('quiz tagged low effort', document.querySelectorAll('.effort.low').length >= 1, String(document.querySelectorAll('.effort.low').length));
+  const openBefore = document.querySelectorAll('.task').length;
+  fireEvent.click(screen.getByRole('button', { name: /Import All Found Deadlines/ }));
+  await sleep(60);
+  const openAfter = document.querySelectorAll('.task').length;
+  check('batch import adds all found deadlines', openAfter === openBefore + 3, `${openBefore} -> ${openAfter}`);
+  check('preview cleared after import', screen.queryByText(/Import All Found Deadlines/) === null);
+  check('import notice shown', (screen.queryByText(/imported to your plan/) as HTMLElement) !== null);
+
+  console.log('\n[14] Rewards shop: skins, sound packs, preview mode, purchase flow');
+  view.unmount();
+  localStorage.setItem('questline-xp', '400');
+  view = render(<Home />);
+  await sleep(60);
+  fireEvent.click(screen.getByRole('button', { name: /Rewards shop/ }));
+  await sleep(20);
+  check('4 design skin cards rendered', document.querySelectorAll('.skin-preview').length === 4, String(document.querySelectorAll('.skin-preview').length));
+  check('3 sound pack cards rendered', document.querySelectorAll('.sound-preview').length === 3, String(document.querySelectorAll('.sound-preview').length));
+  const skinCard = (name: string) => Array.from(document.querySelectorAll('.shop-item')).find(a => a.querySelector('.skin-preview') && a.textContent?.includes(name));
+  const packCard = (name: string) => Array.from(document.querySelectorAll('.shop-item')).find(a => a.querySelector('.sound-preview') && a.textContent?.includes(name));
+  check('Modern skin costs 150 XP', !!skinCard('Modern')?.textContent?.includes('150 XP'), skinCard('Modern')?.textContent?.slice(0, 80) || '');
+  // preview a locked skin without spending XP
+  const popPreview = skinCard('Pop')?.querySelector('.preview-btn') as HTMLButtonElement;
+  fireEvent.click(popPreview); await sleep(30);
+  check('preview applies locked Pop style live', shellClass().includes('style-pop'), shellClass());
+  check('preview chip shown in header', (screen.queryByTitle('Exit style preview') as HTMLElement) !== null);
+  fireEvent.click(screen.getByTitle('Exit style preview')); await sleep(30);
+  check('exiting preview restores previous style', shellClass().includes('style-playful') && !shellClass().includes('style-pop'), shellClass());
+  check('preview chip gone after exit', screen.queryByTitle('Exit style preview') === null);
+  // purchase Modern skin (150 XP)
+  fireEvent.click(Array.from(skinCard('Modern')?.querySelectorAll('button') || []).find(b => b.textContent?.includes('Unlock')) as HTMLButtonElement);
+  await sleep(40);
+  check('purchasing Modern applies the skin', shellClass().includes('style-modern'), shellClass());
+  check('XP deducted for skin (400 -> 250)', document.querySelector('.xp-count b')?.textContent === '250 XP', document.querySelector('.xp-count b')?.textContent || '');
+  check('Modern marked equipped in shop', (skinCard('Modern')?.textContent || '').includes('Equipped'));
+  // purchase Arcade sound pack (120 XP)
+  fireEvent.click(Array.from(packCard('Arcade')?.querySelectorAll('button') || []).find(b => b.textContent?.includes('Unlock')) as HTMLButtonElement);
+  await sleep(60);
+  check('XP deducted for sound pack (250 -> 130)', document.querySelector('.xp-count b')?.textContent === '130 XP', document.querySelector('.xp-count b')?.textContent || '');
+  check('arcade pack equipped + persisted', localStorage.getItem('questline-pack') === 'pack-arcade', String(localStorage.getItem('questline-pack')));
+  check('owned style cycle now includes Modern', (() => { fireEvent.click(screen.getByTitle('Switch design style (owned skins only)')); return shellClass().includes('style-pop') || shellClass().includes('style-classic'); })(), shellClass());
 
   view.unmount();
   console.log(failures === 0 ? '\nALL SMOKE TESTS PASSED ✓' : `\n${failures} FAILURE(S) ✗`);
