@@ -139,22 +139,33 @@ async function main() {
   check('nametag equipped instantly', tagText() === 'Night Owl', tagText());
   check('unlock toast', toast().includes('Night Owl unlocked'), toast());
 
-  console.log('\n[6] Rewards shop — background theme purchase');
+  console.log('\n[6] Appearance dropdown — background switching (12 themes)');
   fireEvent.click(screen.getByRole('button', { name: /My plan/ }));
   await sleep(20);
   await wipeAllTasks(); // reset XP to 250 via demo loader
   fireEvent.click(screen.getByRole('button', { name: /Load demo semester/ }));
   await sleep(30);
-  fireEvent.click(screen.getByRole('button', { name: /Rewards shop/ }));
-  await sleep(20);
-  const themeSection = Array.from(document.querySelectorAll('.shop-section')).find(s => s.textContent?.includes('Dashboard themes')) as HTMLElement;
-  check('themes section exists', !!themeSection);
-  const midnight = within(themeSection).getAllByText('Midnight Focus').find(e => e.tagName === 'B')!;
-  fireEvent.click(within(midnight.closest('article') as HTMLElement).getByRole('button', { name: /Unlock for/ }));
-  await sleep(30);
-  check('theme XP deducted (250-160=90)', xpText() === '90 XP', xpText());
-  check('root wrapper switches theme', shellClass().includes('theme-midnight-focus'), shellClass());
-  check('equipped state shown', within(midnight.closest('article') as HTMLElement).getByRole('button', { name: 'Equipped' }) !== null);
+  const appearBtn = () => screen.getByTitle('Choose background and style');
+  fireEvent.click(appearBtn()); await sleep(25);
+  check('dropdown opens', !!document.querySelector('.appear-panel'));
+  check('12 background options listed', document.querySelectorAll('.appear-grid:not(.skins) .appear-opt').length === 12, String(document.querySelectorAll('.appear-grid:not(.skins) .appear-opt').length));
+  check('4 design style options listed', document.querySelectorAll('.appear-grid.skins .appear-opt').length === 4, String(document.querySelectorAll('.appear-grid.skins .appear-opt').length));
+  const bgOpt = (name: string) => Array.from(document.querySelectorAll('.appear-grid:not(.skins) .appear-opt')).find(b => b.textContent?.includes(name)) as HTMLButtonElement;
+  fireEvent.click(bgOpt('Midnight Focus')); await sleep(30);
+  check('picking Midnight Focus switches theme', shellClass().includes('theme-midnight-focus'), shellClass());
+  check('header label shows picked background', (appearBtn().textContent || '').includes('Midnight Focus'), appearBtn().textContent || '');
+  check('dropdown closes after picking', !document.querySelector('.appear-panel'));
+  check('background choice persisted', localStorage.getItem('questline-equippedBg') === 'bg-midnight-focus', String(localStorage.getItem('questline-equippedBg')));
+  fireEvent.click(appearBtn()); await sleep(25);
+  fireEvent.click(bgOpt('Aurora')); await sleep(30);
+  check('animated Aurora theme applies', shellClass().includes('theme-aurora'), shellClass());
+  fireEvent.click(appearBtn()); await sleep(25);
+  fireEvent.click(bgOpt('Warm Paper')); await sleep(30);
+  check('switched back to Warm Paper', shellClass().includes('theme-warm-paper'), shellClass());
+  check('backgrounds are free (XP untouched)', xpText() === '250 XP', xpText());
+  fireEvent.click(appearBtn()); await sleep(25);
+  fireEvent.mouseDown(document.body); await sleep(25);
+  check('outside click closes dropdown', !document.querySelector('.appear-panel'));
 
   console.log('\n[7] Break into daily steps (subtask splitting)');
   fireEvent.click(screen.getByRole('button', { name: /My plan/ }));
@@ -239,18 +250,22 @@ async function main() {
   check('questline-owned fallback unlocks mint frame',
     within(mintCard.closest('article') as HTMLElement).queryByText('Unlocked') !== null);
 
-  console.log('\n[11] Design style switcher cycles owned skins only (locked: modern/pop)');
-  const styleBtn = () => screen.getByTitle('Switch design style (owned skins only)');
+  console.log('\n[11] Appearance dropdown — design styles (direct pick, no cycling)');
+  const styleOpt = (name: string) => Array.from(document.querySelectorAll('.appear-grid.skins .appear-opt')).find(b => b.textContent?.includes(name)) as HTMLButtonElement;
   check('default design style is playful', shellClass().includes('style-playful'), shellClass());
-  fireEvent.click(styleBtn()); await sleep(20);
-  check('cycles to classic (next owned)', shellClass().includes('style-classic') && !shellClass().includes('style-playful'), shellClass());
+  check('header shows background name (Warm Paper)', (screen.getByTitle('Choose background and style').textContent || '').includes('Warm Paper'), screen.getByTitle('Choose background and style').textContent || '');
+  fireEvent.click(screen.getByTitle('Choose background and style')); await sleep(25);
+  fireEvent.click(styleOpt('Classic')); await sleep(30);
+  check('picking Classic applies it directly', shellClass().includes('style-classic') && !shellClass().includes('style-playful'), shellClass());
   check('style persisted to localStorage', localStorage.getItem('questline-style') === 'classic');
-  fireEvent.click(styleBtn()); await sleep(20);
-  check('wraps back to playful', shellClass().includes('style-playful'), shellClass());
-  fireEvent.click(styleBtn()); await sleep(20);
-  fireEvent.click(styleBtn()); await sleep(20);
-  check('never cycles into locked styles', !shellClass().includes('style-modern') && !shellClass().includes('style-pop'), shellClass());
-  check('style label updates', document.body.textContent?.includes('Style: ') === true);
+  check('dropdown closes after style pick', !document.querySelector('.appear-panel'));
+  fireEvent.click(screen.getByTitle('Choose background and style')); await sleep(25);
+  fireEvent.click(styleOpt('Playful')); await sleep(30);
+  check('picking Playful applies it directly', shellClass().includes('style-playful'), shellClass());
+  fireEvent.click(screen.getByTitle('Choose background and style')); await sleep(25);
+  check('locked styles visible with price in dropdown', document.querySelectorAll('.appear-opt.locked').length === 2, String(document.querySelectorAll('.appear-opt.locked').length));
+  fireEvent.mouseDown(document.body); await sleep(25);
+  check('outside click closes dropdown', !document.querySelector('.appear-panel'));
   check('no preview chip when not previewing', screen.queryByTitle('Exit style preview') === null);
 
   console.log('\n[12] Focus Quest timer + 14-day activity heatmap');
@@ -319,7 +334,13 @@ async function main() {
   await sleep(60);
   check('XP deducted for sound pack (250 -> 130)', document.querySelector('.xp-count b')?.textContent === '130 XP', document.querySelector('.xp-count b')?.textContent || '');
   check('arcade pack equipped + persisted', localStorage.getItem('questline-pack') === 'pack-arcade', String(localStorage.getItem('questline-pack')));
-  check('owned style cycle now includes Modern', (() => { fireEvent.click(screen.getByTitle('Switch design style (owned skins only)')); return shellClass().includes('style-pop') || shellClass().includes('style-classic'); })(), shellClass());
+  fireEvent.click(screen.getByTitle('Choose background and style')); await sleep(25);
+  check('dropdown still lists all 12 backgrounds', document.querySelectorAll('.appear-grid:not(.skins) .appear-opt').length === 12, String(document.querySelectorAll('.appear-grid:not(.skins) .appear-opt').length));
+  const popOpt = Array.from(document.querySelectorAll('.appear-grid.skins .appear-opt')).find(b => b.textContent?.includes('Pop')) as HTMLButtonElement;
+  fireEvent.click(popOpt); await sleep(30);
+  check('locked Pop picked from dropdown = live preview', shellClass().includes('style-pop') && (screen.queryByTitle('Exit style preview') as HTMLElement) !== null, shellClass());
+  fireEvent.click(screen.getByTitle('Exit style preview')); await sleep(25);
+  check('exit preview restores equipped Modern', shellClass().includes('style-modern'), shellClass());
 
   view.unmount();
   console.log(failures === 0 ? '\nALL SMOKE TESTS PASSED ✓' : `\n${failures} FAILURE(S) ✗`);
