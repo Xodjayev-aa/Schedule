@@ -483,3 +483,33 @@ footer span:last-child { letter-spacing: .8px; }
   .style-pop .primary { box-shadow: 3px 3px 0 color-mix(in srgb, var(--text) 85%, transparent); }
   .style-pop .task:hover { transform: none; box-shadow: none; }
 }
+
+/* ---------- Focus Quest timer + 14-day activity heatmap ---------- */
+.focus-timer-row { display: flex; align-items: center; gap: 7px; }
+.summary .focus-clock { display: block; margin-top: 7px; font-size: 18px; font-weight: 700; letter-spacing: .5px; font-variant-numeric: tabular-nums; color: var(--text); }
+.focus-play { width: 26px; height: 26px; flex: 0 0 26px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--border); background: var(--accent); color: var(--accent-ink); cursor: pointer; padding: 0; box-shadow: 0 2px 0 color-mix(in srgb, var(--accent) 60%, #000); transition: transform .1s ease, box-shadow .1s ease; }
+.focus-play:hover { filter: brightness(.96); }
+.focus-play:active { transform: translateY(2px); box-shadow: none; }
+.focus-play.ghost { background: var(--surface); color: var(--muted); box-shadow: none; }
+.focus-hint { display: block; font-size: 10px; color: var(--muted); margin-top: 5px; }
+.heat-cap { display: block; font-size: 9px; letter-spacing: .9px; font-weight: 700; color: var(--muted); margin-top: 9px; }
+.heat-row { display: flex; gap: 3px; margin-top: 5px; align-items: flex-end; }
+.heat { flex: 1; min-width: 5px; height: 15px; border-radius: 4px; background: color-mix(in srgb, var(--text) 8%, transparent); transition: outline .12s ease; }
+.heat.l1 { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.heat.l2 { background: color-mix(in srgb, var(--accent) 55%, transparent); }
+.heat.l3 { background: var(--accent); }
+.heat:hover { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 1px; }
+.style-playful .focus-play { border-radius: 999px; box-shadow: 0 3px 0 color-mix(in srgb, var(--accent) 65%, #000); }
+.style-playful .heat { border-radius: 999px; height: 16px; }
+.style-modern .focus-play { border-radius: 8px; box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--accent) 65%, transparent); }
+.style-modern .heat { height: 6px; border-radius: 999px; }
+.style-pop .focus-play { border: 2px solid var(--text); border-radius: 6px; box-shadow: 2px 2px 0 color-mix(in srgb, var(--text) 85%, transparent); }
+.style-pop .focus-play:active { transform: translate(2px, 2px); box-shadow: none; }
+.style-pop .heat { border: 1.5px solid var(--text); border-radius: 4px; height: 15px; }
+.style-pop .heat.l0 { background: transparent; }
+.style-pop .summary .focus-clock { font-family: 'Archivo Black', sans-serif; font-weight: 400; letter-spacing: 1px; }
+@media (max-width: 650px) {
+  .summary .focus-clock { font-size: 16px; }
+  .focus-hint { font-size: 9px; }
+  .heat { height: 13px; }
+}

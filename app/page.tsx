@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowDownToLine, Bell, CalendarDays, Check, ChevronDown, CircleHelp, Clock3, Plus, ShieldCheck, Sparkles, Tag, Trash2, Upload, Wand2, Palette, X } from 'lucide-react';
+import { ArrowDownToLine, Bell, CalendarDays, Check, ChevronDown, CircleHelp, Clock3, Palette, Pause, Play, Plus, RotateCcw, ShieldCheck, Sparkles, Tag, Trash2, Upload, Wand2, X } from 'lucide-react';
 type Task = { id: string; title: string; due: string; hours: number; weight: number; done: boolean; source?: string; theme?: string; studyNotes?: string; quizCount?: number; verifiedAt?: string; recurring?: 'daily' | 'weekly'; doneAt?: string; isStep?: boolean };
 type ShopItem = { id: string; name: string; kind: 'Nametag' | 'Background' | 'Frame'; cost: number; color?: string; theme?: string; style?: string; desc?: string };
 
@@ -39,6 +39,8 @@ const levelFor = (xp: number) => Math.floor(xp / 100) + 1;
 const levelName = (level: number) => level >= 10 ? 'Taskmaster' : level >= 7 ? 'Momentum maker' : level >= 4 ? 'Rising planner' : 'Novice';
 const today = () => new Date().toISOString().slice(0, 10);
 const daysFromNow = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+const FOCUS_SECS = 25 * 60;
+const fmtClock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 function getDeviceToken() { let token = localStorage.getItem('questline-device-token'); if (!token) { token = Array.from(crypto.getRandomValues(new Uint8Array(32))).map(x => x.toString(16).padStart(2, '0')).join(''); localStorage.setItem('questline-device-token', token); } return token; }
 function decodeKey(value: string) { const pad = '='.repeat((4 - value.length % 4) % 4); const raw = atob((value + pad).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(raw, c => c.charCodeAt(0)); }
 function defaultTasks(): Task[] {
@@ -104,6 +106,8 @@ export default function Home() {
   const [equippedTag, setEquippedTag] = useState('tag-novice');
   const [equippedBg, setEquippedBg] = useState('bg-warm-paper');
   const [design, setDesign] = useState<'playful' | 'modern' | 'pop' | 'classic'>('playful');
+  const [focusLeft, setFocusLeft] = useState(FOCUS_SECS);
+  const [focusRunning, setFocusRunning] = useState(false);
   const [sound, setSound] = useState(false);
   const [celebrate, setCelebrate] = useState(false);
   const [recurring, setRecurring] = useState<'none' | 'daily' | 'weekly'>('none');
@@ -175,6 +179,21 @@ export default function Home() {
     const subHolder = (window as any).__questlinePushSub; if (!subHolder) return;
     fetch('/api/push/subscribe', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${getDeviceToken()}` }, body: JSON.stringify({ subscription: subHolder, tasks: tasks.map(t => ({ id: t.id, title: t.title, dueAt: new Date(`${t.due}T23:59:59`).toISOString(), done: t.done })) }) }).catch(() => { });
   }, [tasks, pushState]);
+  useEffect(() => {
+    if (!focusRunning) return;
+    const id = setInterval(() => setFocusLeft(v => (v > 0 ? v - 1 : 0)), 1000);
+    return () => clearInterval(id);
+  }, [focusRunning]);
+  useEffect(() => {
+    if (focusRunning && focusLeft === 0) {
+      setFocusRunning(false);
+      setXp(v => v + 25);
+      playTone();
+      setCelebrate(true); setTimeout(() => setCelebrate(false), 1000);
+      setNotice('Focus Quest complete! +25 XP earned.');
+      setTimeout(() => setNotice(''), 4000);
+    }
+  }, [focusLeft, focusRunning]);
 
   const open = tasks.filter(t => !t.done);
   const streak = useMemo(() => {
@@ -182,6 +201,18 @@ export default function Home() {
     while (true) { const key = d.toISOString().slice(0, 10); if (!streakDays.includes(key)) { if (n === 0) { d.setDate(d.getDate() - 1); if (!streakDays.includes(d.toISOString().slice(0, 10))) break; continue; } break; } n++; d.setDate(d.getDate() - 1); }
     return n;
   }, [streakDays]);
+  const heat = useMemo(() => {
+    const out: { date: string; count: number; streak: boolean; level: number }[] = [];
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date(); d.setDate(d.getDate() - i);
+      const date = d.toISOString().slice(0, 10);
+      const count = tasks.filter(t => t.doneAt === date).length;
+      const streak = streakDays.includes(date);
+      const level = count === 0 ? (streak ? 1 : 0) : count === 1 ? 2 : 3;
+      out.push({ date, count, streak, level });
+    }
+    return out;
+  }, [tasks, streakDays]);
   const currentLevel = levelFor(xp);
   const next = useMemo(() => [...open].sort((a, b) => a.due.localeCompare(b.due))[0], [open]);
   const filtered = filter === 'done' ? tasks.filter(t => t.done) : tasks.filter(t => !t.done);
@@ -375,6 +406,7 @@ export default function Home() {
   const designOrder: Array<'playful' | 'modern' | 'pop' | 'classic'> = ['playful', 'modern', 'pop', 'classic'];
   const designLabel = { playful: 'Playful', modern: 'Modern', pop: 'Pop', classic: 'Classic' }[design];
   function cycleDesign() { setDesign(d => designOrder[(designOrder.indexOf(d) + 1) % designOrder.length]); playTone(); }
+  function resetFocus() { setFocusRunning(false); setFocusLeft(FOCUS_SECS); }
 
   return <main className={`shell theme-${activeBg} style-${design}`}>
     <aside className="sidebar">
@@ -408,6 +440,8 @@ export default function Home() {
           <span>Level {currentLevel} · {levelName(currentLevel)}</span>
           <span className="player-tag" style={{ background: activeTag.color }}>{activeTag.name}</span>
           <div className="xp-track"><i style={{ width: `${xp % 100}%` }} /></div>
+          <span className="heat-cap">LAST 14 DAYS</span>
+          <div className="heat-row" aria-label="Last 14 days activity">{heat.map(d => <i key={d.date} className={`heat l${d.level}`} title={`${d.date} · ${d.count ? `${d.count} completed` : d.streak ? 'streak day' : 'no activity'}`} />)}</div>
         </div>
         <div className="xp-count"><b>{xp} XP</b><span>{streak} day streak {streak >= 5 ? '⚡' : ''}</span></div>
       </div>
@@ -425,7 +459,7 @@ export default function Home() {
           <div className="summary-divider" />
           <div><span className="summary-label">NEXT DEADLINE</span><strong>{next ? dateLabel(next.due) : 'All clear'}{next && <small> · {next.title}</small>}</strong></div>
           <div className="summary-divider" />
-          <div><span className="summary-label">TODAY’S FOCUS</span><strong>{open.length ? `${Math.min(2, open.length)} small steps` : 'Take a breather'}</strong></div>
+          <div><span className="summary-label">TODAY’S FOCUS</span><div className="focus-timer-row"><strong className="focus-clock">{fmtClock(focusLeft)}</strong><button className="focus-play" onClick={() => (focusLeft === 0 ? resetFocus() : setFocusRunning(r => !r))} aria-label={focusLeft === 0 ? 'Reset focus quest' : focusRunning ? 'Pause focus quest' : 'Start focus quest'}>{focusLeft === 0 ? <RotateCcw size={13} /> : focusRunning ? <Pause size={13} /> : <Play size={13} />}</button>{focusLeft !== FOCUS_SECS && focusLeft !== 0 && <button className="focus-play ghost" onClick={resetFocus} aria-label="Reset focus quest"><RotateCcw size={12} /></button>}</div><small className="focus-hint">Focus Quest · +25 XP</small></div>
         </div>
         <div className="section-head">
           <div><h2>On your radar</h2><p>Weighted by effort and time left, with a buffer before every due date.</p></div>

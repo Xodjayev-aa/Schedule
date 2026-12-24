@@ -253,6 +253,24 @@ async function main() {
   check('wraps back to playful', shellClass().includes('style-playful'), shellClass());
   check('style label updates', document.body.textContent?.includes('Style: Playful') === true);
 
+  console.log('\n[12] Focus Quest timer + 14-day activity heatmap');
+  fireEvent.click(screen.getByRole('button', { name: /My plan/ }));
+  await sleep(20);
+  check('14-day heatmap rendered', document.querySelectorAll('.heat').length === 14, String(document.querySelectorAll('.heat').length));
+  check('focus clock starts at 25:00', document.querySelector('.focus-clock')?.textContent === '25:00', document.querySelector('.focus-clock')?.textContent || '');
+  fireEvent.click(screen.getByRole('button', { name: 'Start focus quest' }));
+  await sleep(1250);
+  const ticked = document.querySelector('.focus-clock')?.textContent || '';
+  check('timer ticks down when started', ticked !== '25:00' && ticked.startsWith('24:'), ticked);
+  fireEvent.click(screen.getByRole('button', { name: 'Pause focus quest' }));
+  await sleep(300);
+  const pausedAt = document.querySelector('.focus-clock')?.textContent;
+  await sleep(1250);
+  check('pause holds the clock', document.querySelector('.focus-clock')?.textContent === pausedAt);
+  fireEvent.click(screen.getByRole('button', { name: 'Reset focus quest' }));
+  await sleep(60);
+  check('reset returns to 25:00', document.querySelector('.focus-clock')?.textContent === '25:00', document.querySelector('.focus-clock')?.textContent || '');
+
   view.unmount();
   console.log(failures === 0 ? '\nALL SMOKE TESTS PASSED ✓' : `\n${failures} FAILURE(S) ✗`);
   process.exit(failures === 0 ? 0 : 1);
