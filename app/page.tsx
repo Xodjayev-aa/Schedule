@@ -395,7 +395,6 @@ export default function Home() {
       <header>
         <div className="date-kicker">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</div>
         <div className="header-actions">
-          <button className="demo-btn" onClick={loadDemo} title="Load a sample semester"><Wand2 size={16} /> <span>Try demo</span></button>
           <button className="sound-toggle" onClick={cycleDesign} title="Switch design style"><Palette size={14} /> <span>Style: {designLabel}</span></button>
           <button className={`sound-toggle ${pushState === 'ready' ? 'on' : ''}`} onClick={pushState === 'ready' ? disablePush : enablePush} disabled={pushBusy || pushState === 'unsupported'} title={pushState === 'unsupported' ? 'Install Chrome on Android to enable web push' : undefined}>{pushState === 'ready' ? '🔔' : pushState === 'setup-required' ? '⚙' : '♧'} <span>{pushBusy ? 'Working…' : pushState === 'ready' ? 'Reminders on' : pushState === 'unsupported' ? 'No push support' : pushState === 'setup-required' ? 'Server setup needed' : 'Enable reminders'}</span></button>
           <button className={`sound-toggle ${sound ? 'on' : ''}`} onClick={() => setSound(v => !v)} title="Toggle sound effects">{sound ? '♫' : '♪'} <span>Sound {sound ? 'on' : 'off'}</span></button>

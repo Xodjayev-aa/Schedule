@@ -70,6 +70,14 @@ async function main() {
     return within((b.closest('article') as HTMLElement));
   };
   const unlockBtn = (title: string) => card(title).getByRole('button', { name: /Unlock for|Equip|Equipped|Unlocked/ });
+  const wipeAllTasks = async () => {
+    for (let i = 0; i < 40; i++) {
+      const del = document.querySelector('.delete') as HTMLElement | null;
+      if (!del) break;
+      fireEvent.click(del);
+      await sleep(15);
+    }
+  };
 
   console.log('\n[1] Fresh-user flow (empty localStorage)');
   cleanup();
@@ -112,7 +120,8 @@ async function main() {
   await sleep(20);
 
   console.log('\n[4] Load Demo Semester');
-  fireEvent.click(screen.getByRole('button', { name: /Try demo/ }));
+  await wipeAllTasks();
+  fireEvent.click(screen.getByRole('button', { name: /Load demo semester/ }));
   await sleep(30);
   check('demo seeds 250 XP', xpText() === '250 XP', xpText());
   check('demo seeds 4-day streak', document.body.textContent?.includes('4 day streak') === true);
@@ -133,7 +142,8 @@ async function main() {
   console.log('\n[6] Rewards shop — background theme purchase');
   fireEvent.click(screen.getByRole('button', { name: /My plan/ }));
   await sleep(20);
-  fireEvent.click(screen.getByRole('button', { name: /Try demo/ })); // reset XP to 250
+  await wipeAllTasks(); // reset XP to 250 via demo loader
+  fireEvent.click(screen.getByRole('button', { name: /Load demo semester/ }));
   await sleep(30);
   fireEvent.click(screen.getByRole('button', { name: /Rewards shop/ }));
   await sleep(20);
