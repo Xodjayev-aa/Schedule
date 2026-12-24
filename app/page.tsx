@@ -192,7 +192,7 @@ export default function Home() {
   const [design, setDesign] = useState<'playful' | 'modern' | 'pop' | 'classic'>('playful');
   const [focusLeft, setFocusLeft] = useState(FOCUS_SECS);
   const [focusRunning, setFocusRunning] = useState(false);
-  const [sound, setSound] = useState(false);
+  const [sound, setSound] = useState(true);
   const [celebrate, setCelebrate] = useState(false);
   const [recurring, setRecurring] = useState<'none' | 'daily' | 'weekly'>('none');
   const [pushState, setPushState] = useState<'checking' | 'ready' | 'off' | 'setup-required' | 'unsupported' | 'error'>('checking');
@@ -225,7 +225,19 @@ export default function Home() {
       setEquippedPack(localStorage.getItem('questline-pack') || 'pack-chime');
       const storedDesign = localStorage.getItem('questline-style');
       if (storedDesign === 'playful' || storedDesign === 'modern' || storedDesign === 'pop' || storedDesign === 'classic') setDesign(storedDesign);
-      setSound(localStorage.getItem('questline-sound') === 'true');
+      setSound(localStorage.getItem('questline-sound') !== 'false');
+      const focusEnd = Number(localStorage.getItem('questline-focus-end') || 0);
+      const focusPaused = Number(localStorage.getItem('questline-focus-left') || 0);
+      if (focusEnd > Date.now()) {
+        setFocusLeft(Math.max(1, Math.ceil((focusEnd - Date.now()) / 1000)));
+        setFocusRunning(true);
+      } else if (focusEnd > 0) {
+        // the session finished while the tab was closed — completion effect awards the +25 XP
+        setFocusLeft(0);
+        setFocusRunning(true);
+      } else if (focusPaused > 0 && focusPaused < FOCUS_SECS) {
+        setFocusLeft(focusPaused);
+      }
     } catch { setTasks(defaultTasks()); }
     setLoaded(true);
   }, []);
@@ -275,9 +287,33 @@ export default function Home() {
   }, [tasks, pushState]);
   useEffect(() => {
     if (!focusRunning) return;
-    const id = setInterval(() => setFocusLeft(v => (v > 0 ? v - 1 : 0)), 1000);
+    const id = setInterval(() => {
+      const end = Number(localStorage.getItem('questline-focus-end') || 0);
+      if (end > Date.now()) setFocusLeft(Math.max(1, Math.ceil((end - Date.now()) / 1000)));
+      else if (end > 0) setFocusLeft(0);
+      else setFocusLeft(v => (v > 0 ? v - 1 : 0));
+    }, 1000);
     return () => clearInterval(id);
   }, [focusRunning]);
+  useEffect(() => {
+    if (!loaded) return;
+    if (focusRunning) {
+      if (focusLeft > 0) {
+        const current = Number(localStorage.getItem('questline-focus-end') || 0);
+        const implied = current - Date.now();
+        // anchor the absolute deadline on start/resume; regular ticks never push it later
+        if (!current || focusLeft * 1000 > implied + 1500) localStorage.setItem('questline-focus-end', String(Date.now() + focusLeft * 1000));
+        localStorage.removeItem('questline-focus-left');
+      } else {
+        localStorage.removeItem('questline-focus-end');
+        localStorage.setItem('questline-focus-left', '0');
+      }
+    } else {
+      localStorage.removeItem('questline-focus-end');
+      if (focusLeft < FOCUS_SECS) localStorage.setItem('questline-focus-left', String(focusLeft));
+      else localStorage.removeItem('questline-focus-left');
+    }
+  }, [focusRunning, focusLeft, loaded]);
   useEffect(() => {
     if (focusRunning && focusLeft === 0) {
       setFocusRunning(false);
