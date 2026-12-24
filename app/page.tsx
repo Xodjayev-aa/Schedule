@@ -103,6 +103,7 @@ export default function Home() {
   const [unlocked, setUnlocked] = useState<string[]>([]);
   const [equippedTag, setEquippedTag] = useState('tag-novice');
   const [equippedBg, setEquippedBg] = useState('bg-warm-paper');
+  const [design, setDesign] = useState<'playful' | 'modern' | 'pop' | 'classic'>('playful');
   const [sound, setSound] = useState(false);
   const [celebrate, setCelebrate] = useState(false);
   const [recurring, setRecurring] = useState<'none' | 'daily' | 'weekly'>('none');
@@ -133,6 +134,8 @@ export default function Home() {
       setUnlocked(unlockedRaw ? JSON.parse(unlockedRaw) : (legacyOwned ?? []));
       setEquippedTag(localStorage.getItem('questline-equippedTag') || 'tag-novice');
       setEquippedBg(localStorage.getItem('questline-equippedBg') || 'bg-warm-paper');
+      const storedDesign = localStorage.getItem('questline-style');
+      if (storedDesign === 'playful' || storedDesign === 'modern' || storedDesign === 'pop' || storedDesign === 'classic') setDesign(storedDesign);
       setSound(localStorage.getItem('questline-sound') === 'true');
     } catch { setTasks(defaultTasks()); }
     setLoaded(true);
@@ -145,9 +148,10 @@ export default function Home() {
       localStorage.setItem('questline-unlockedItems', JSON.stringify(unlocked));
       localStorage.setItem('questline-equippedTag', equippedTag);
       localStorage.setItem('questline-equippedBg', equippedBg);
+      localStorage.setItem('questline-style', design);
       localStorage.setItem('questline-sound', String(sound));
     }
-  }, [tasks, xp, streakDays, unlocked, equippedTag, equippedBg, sound, loaded]);
+  }, [tasks, xp, streakDays, unlocked, equippedTag, equippedBg, design, sound, loaded]);
   useEffect(() => { if (loaded) setTasks(p => p.map(t => t.recurring && t.done && t.doneAt && t.doneAt < today() ? { ...t, done: false, verifiedAt: undefined } : t)); }, [loaded]);
   useEffect(() => {
     if (loaded && 'setAppBadge' in navigator) {
@@ -368,7 +372,11 @@ export default function Home() {
     setTimeout(() => setNotice(''), 4500);
   }
 
-  return <main className={`shell theme-${activeBg}`}>
+  const designOrder: Array<'playful' | 'modern' | 'pop' | 'classic'> = ['playful', 'modern', 'pop', 'classic'];
+  const designLabel = { playful: 'Playful', modern: 'Modern', pop: 'Pop', classic: 'Classic' }[design];
+  function cycleDesign() { setDesign(d => designOrder[(designOrder.indexOf(d) + 1) % designOrder.length]); playTone(); }
+
+  return <main className={`shell theme-${activeBg} style-${design}`}>
     <aside className="sidebar">
       <div className="brand"><span className="brand-icon">q.</span><span>QuestLine</span></div>
       <div className="side-caption">YOUR SPACE</div>
@@ -388,6 +396,7 @@ export default function Home() {
         <div className="date-kicker">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</div>
         <div className="header-actions">
           <button className="demo-btn" onClick={loadDemo} title="Load a sample semester"><Wand2 size={16} /> <span>Try demo</span></button>
+          <button className="sound-toggle" onClick={cycleDesign} title="Switch design style"><Palette size={14} /> <span>Style: {designLabel}</span></button>
           <button className={`sound-toggle ${pushState === 'ready' ? 'on' : ''}`} onClick={pushState === 'ready' ? disablePush : enablePush} disabled={pushBusy || pushState === 'unsupported'} title={pushState === 'unsupported' ? 'Install Chrome on Android to enable web push' : undefined}>{pushState === 'ready' ? '🔔' : pushState === 'setup-required' ? '⚙' : '♧'} <span>{pushBusy ? 'Working…' : pushState === 'ready' ? 'Reminders on' : pushState === 'unsupported' ? 'No push support' : pushState === 'setup-required' ? 'Server setup needed' : 'Enable reminders'}</span></button>
           <button className={`sound-toggle ${sound ? 'on' : ''}`} onClick={() => setSound(v => !v)} title="Toggle sound effects">{sound ? '♫' : '♪'} <span>Sound {sound ? 'on' : 'off'}</span></button>
           <button className="icon-btn" title="In-app deadline reminders"><Bell size={18} /><i /></button>

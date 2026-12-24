@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Sans:wght@400;500;600;700&family=Fredoka:wght@500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&family=Space+Grotesk:wght@500;600;700&display=swap');
 
 :root, .theme-warm-paper {
   --bg: #fbfcfa;
@@ -352,3 +352,134 @@ footer span:last-child { letter-spacing: .8px; }
 .preview-avatar.mint { border-color: #64b28b; box-shadow: 0 0 15px #64b28b75; color: #357958; }
 .preview-avatar.gold { border-color: #d9b24e; box-shadow: 0 0 15px #d9b24e75; color: #9b7921; }
 .preview-tag { font-size: 10px; font-weight: 700; color: #635477; background: #fff; padding: 4px 9px; border-radius: 20px; box-shadow: 0 2px 6px #32214a12; }
+
+/* ============================================================
+   Design styles — switchable skins (header "Style" toggle).
+   Skins change SHAPE / TYPE / SHADOW / DECOR only; all colors
+   stay driven by the theme-* palette classes, so every style
+   works with every background theme.
+   ============================================================ */
+
+/* ---------- Style: Playful (game-like) ---------- */
+.style-playful .shell { background-image: radial-gradient(color-mix(in srgb, var(--text) 5%, transparent) 1.3px, transparent 1.3px), var(--bg-image); background-size: 28px 28px, auto; }
+.style-playful h1, .style-playful h2, .style-playful .brand { font-family: 'Fredoka', sans-serif; font-weight: 600; letter-spacing: -.6px; }
+.style-playful h1 { font-size: 42px; }
+.style-playful h1 em { text-decoration: underline wavy var(--accent); text-decoration-thickness: 2px; text-underline-offset: 8px; }
+.style-playful .brand-icon { transform: rotate(-7deg); border-radius: 14px; box-shadow: 0 4px 0 #6853ae55; transition: transform .2s ease; }
+.style-playful .brand:hover .brand-icon { transform: rotate(5deg) scale(1.06); }
+.style-playful .eyebrow { display: inline-block; transform: rotate(-1.6deg); background: var(--accent-soft); border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 9px; padding: 4px 9px; }
+.style-playful .side-caption { transform: rotate(-1deg); }
+.style-playful .summary-label { display: inline-block; transform: rotate(-1.5deg); background: var(--brand-soft); border: 1.5px dashed color-mix(in srgb, var(--brand) 40%, transparent); border-radius: 8px; padding: 3px 8px; width: fit-content; }
+.style-playful .summary, .style-playful .player-card, .style-playful .focus-card, .style-playful .import-card, .style-playful .shop-item, .style-playful .shop-balance, .style-playful .shop-note { border-radius: 18px; border-width: 2px; }
+.style-playful .summary, .style-playful .player-card, .style-playful .import-card, .style-playful .shop-item { box-shadow: 0 6px 0 color-mix(in srgb, var(--text) 5%, transparent), var(--shadow); }
+.style-playful .modal, .style-playful .quiz-modal { border-radius: 22px; border: 2px solid var(--border); box-shadow: 0 10px 0 color-mix(in srgb, var(--text) 6%, transparent), 0 30px 60px #0000003d; }
+.style-playful .primary { border-radius: 12px; font-weight: 700; box-shadow: 0 4px 0 color-mix(in srgb, var(--accent) 65%, #000); transition: transform .12s ease, box-shadow .12s ease; }
+.style-playful .primary:active { transform: translateY(3px); box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 65%, #000); }
+.style-playful .focus-action, .style-playful .verify-button, .style-playful .parse-btn, .style-playful .demo-btn, .style-playful .sound-toggle, .style-playful .icon-btn, .style-playful .shop-item-body > button { border-radius: 999px; }
+.style-playful .focus-action, .style-playful .verify-button, .style-playful .parse-btn { transition: transform .12s ease, box-shadow .12s ease; box-shadow: 0 3px 0 color-mix(in srgb, var(--text) 10%, transparent); }
+.style-playful .focus-action:active, .style-playful .verify-button:active, .style-playful .parse-btn:active { transform: translateY(2px); box-shadow: none; }
+.style-playful .shop-item-body > button { font-weight: 700; box-shadow: 0 3px 0 color-mix(in srgb, var(--brand) 55%, #000); }
+.style-playful .shop-item-body > button:active { transform: translateY(2px); box-shadow: none; }
+.style-playful .nav { border-radius: 999px; font-weight: 600; }
+.style-playful .nav.active { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 40%, transparent); }
+.style-playful .check { border-width: 2px; box-shadow: 0 2px 0 color-mix(in srgb, var(--text) 18%, transparent); transition: transform .1s ease, box-shadow .1s ease; }
+.style-playful .check:active { transform: translateY(1px); box-shadow: none; }
+.style-playful .risk, .style-playful .step-badge, .style-playful .verified-badge { border-radius: 999px; border: 1.5px solid currentColor; padding: 3px 9px; }
+.style-playful .countdown, .style-playful .player-tag, .style-playful .repeat-tag { border-radius: 999px; }
+.style-playful .tabs button { padding: 7px 4px; }
+.style-playful .tabs button.selected { border-bottom: 0; background: var(--accent-soft); border-radius: 999px; padding: 6px 14px; }
+.style-playful .task { border-radius: 14px; padding-left: 10px; padding-right: 10px; transition: background .15s ease; }
+.style-playful .task:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.style-playful .modal input, .style-playful .modal select, .style-playful .modal textarea, .style-playful .quiz-modal textarea, .style-playful .import-card textarea { border-radius: 12px; border-width: 2px; }
+.style-playful input:focus, .style-playful select:focus, .style-playful textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent); }
+.style-playful .xp-track { height: 8px; border-radius: 999px; border: 1.5px solid var(--border); }
+.style-playful .xp-track i { border-radius: 999px; background-image: repeating-linear-gradient(45deg, transparent 0 7px, rgba(255, 255, 255, .3) 7px 14px), linear-gradient(90deg, var(--brand), var(--brand-2)); transition: width .4s ease; }
+.style-playful .sticker { font-size: 54px; opacity: .34; color: var(--brand); animation: playful-bob 3.2s ease-in-out infinite; }
+@keyframes playful-bob { 0%, 100% { transform: rotate(8deg) translateY(0); } 50% { transform: rotate(-5deg) translateY(-9px); } }
+.style-playful .toast { border-radius: 999px; font-weight: 600; border: 2px solid #ffffff38; }
+.style-playful .empty { border-radius: 16px; background: color-mix(in srgb, var(--accent) 4%, transparent); border-bottom: 0; }
+@media (max-width: 650px) {
+  .style-playful h1 { font-size: 34px; }
+  .style-playful .sticker { font-size: 40px; }
+  .style-playful .summary { border-radius: 14px; }
+  .style-playful .modal, .style-playful .quiz-modal { border-radius: 18px; padding: 24px 18px; }
+  .style-playful .task { padding-left: 6px; padding-right: 6px; }
+}
+
+/* ---------- Style: Modern (refined) ---------- */
+.style-modern h1, .style-modern h2 { font-family: 'Space Grotesk', sans-serif; font-weight: 700; letter-spacing: -1.8px; }
+.style-modern h1 em { font-family: 'Space Grotesk', sans-serif; font-style: normal; font-weight: 700; background: linear-gradient(92deg, var(--accent), var(--brand)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.style-modern .brand { font-family: 'Space Grotesk', sans-serif; font-weight: 700; letter-spacing: -.8px; }
+.style-modern .eyebrow, .style-modern .side-caption, .style-modern .sort-note { letter-spacing: 1.7px; }
+.style-modern .sidebar { background: color-mix(in srgb, var(--surface) 85%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.style-modern .summary { background: transparent; border: 0; box-shadow: none; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.style-modern .summary > div:not(.summary-divider) { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 4%, transparent), 0 12px 28px -16px color-mix(in srgb, var(--text) 22%, transparent); transition: transform .18s ease, box-shadow .18s ease; }
+.style-modern .summary > div:not(.summary-divider):hover { transform: translateY(-2px); box-shadow: 0 2px 4px color-mix(in srgb, var(--text) 5%, transparent), 0 18px 34px -16px color-mix(in srgb, var(--text) 28%, transparent); }
+.style-modern .summary-divider { display: none; }
+.style-modern .player-card, .style-modern .focus-card, .style-modern .import-card, .style-modern .shop-item, .style-modern .shop-balance, .style-modern .shop-note, .style-modern .modal, .style-modern .quiz-modal { border-radius: 14px; }
+.style-modern .player-card, .style-modern .focus-card, .style-modern .import-card { border: 1px solid var(--border); box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 4%, transparent), 0 16px 40px -22px color-mix(in srgb, var(--text) 25%, transparent); transition: transform .18s ease, box-shadow .18s ease; }
+.style-modern .player-card:hover { transform: translateY(-2px); box-shadow: 0 2px 4px color-mix(in srgb, var(--text) 5%, transparent), 0 22px 46px -22px color-mix(in srgb, var(--text) 32%, transparent); }
+.style-modern .focus-card { background: var(--surface); border-left: 4px solid var(--accent); }
+.style-modern .modal, .style-modern .quiz-modal { border: 1px solid var(--border); box-shadow: 0 2px 4px #0000000a, 0 28px 64px -18px #00000038; }
+.style-modern .primary { border-radius: 9px; letter-spacing: .2px; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 90%, #fff), var(--accent)); box-shadow: 0 1px 2px color-mix(in srgb, var(--accent) 35%, transparent), 0 10px 22px -10px color-mix(in srgb, var(--accent) 60%, transparent); transition: transform .15s ease, box-shadow .15s ease; }
+.style-modern .primary:hover { transform: translateY(-1px); }
+.style-modern .focus-action, .style-modern .verify-button, .style-modern .parse-btn, .style-modern .demo-btn, .style-modern .sound-toggle, .style-modern .shop-item-body > button { border-radius: 9px; transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
+.style-modern .focus-action:hover, .style-modern .verify-button:hover, .style-modern .parse-btn:hover, .style-modern .shop-item-body > button:hover { transform: translateY(-1px); box-shadow: 0 8px 16px -10px color-mix(in srgb, var(--text) 40%, transparent); }
+.style-modern .nav { border-radius: 10px; border-left: 3px solid transparent; transition: background .15s ease, border-color .15s ease; }
+.style-modern .nav.active { background: var(--accent-soft); border-left-color: var(--accent); }
+.style-modern .task { border-radius: 10px; padding-left: 8px; padding-right: 8px; transition: background .15s ease; }
+.style-modern .task:hover { background: color-mix(in srgb, var(--text) 3%, transparent); }
+.style-modern .shop-item { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.style-modern .shop-item:hover { transform: translateY(-3px); box-shadow: 0 18px 34px -18px color-mix(in srgb, var(--text) 38%, transparent); }
+.style-modern .modal input, .style-modern .modal select, .style-modern .modal textarea, .style-modern .quiz-modal textarea, .style-modern .import-card textarea { border-radius: 9px; }
+.style-modern .tabs button.selected { border-bottom-width: 2.5px; }
+.style-modern .xp-track { height: 6px; border-radius: 999px; }
+.style-modern .xp-track i { border-radius: 999px; transition: width .4s ease; }
+.style-modern .toast { border-radius: 12px; box-shadow: 0 2px 4px #00000014, 0 18px 40px -14px #0000004d; }
+.style-modern .brand-icon { border-radius: 11px; }
+@media (max-width: 650px) {
+  .style-modern .summary { grid-template-columns: 1fr; gap: 10px; }
+  .style-modern h1 { letter-spacing: -1.2px; }
+  .style-modern .summary > div:not(.summary-divider) { padding: 13px 15px; }
+}
+
+/* ---------- Style: Pop (neo-brutalist stickers) ---------- */
+.style-pop .shell { background-image: linear-gradient(color-mix(in srgb, var(--text) 4%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--text) 4%, transparent) 1px, transparent 1px); background-size: 34px 34px; }
+.style-pop h1, .style-pop h2, .style-pop .brand { font-family: 'Archivo Black', sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: -.3px; }
+.style-pop h1 { font-size: 36px; line-height: 1.12; }
+.style-pop h1 em { font-family: 'Playfair Display', serif; font-style: italic; text-transform: uppercase; color: #20241f; background: #ffe566; padding: 0 8px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.style-pop .brand-icon { border-radius: 9px; border: 2px solid var(--text); box-shadow: 3px 3px 0 color-mix(in srgb, var(--text) 85%, transparent); }
+.style-pop .eyebrow, .style-pop .summary-label { display: inline-block; transform: rotate(-1.5deg); background: var(--text); color: var(--bg); padding: 5px 10px; border-radius: 5px; font-weight: 800; letter-spacing: 1.2px; width: fit-content; }
+.style-pop .side-caption { transform: rotate(-1deg); background: var(--text); color: var(--bg); padding: 5px 10px; border-radius: 5px; font-weight: 800; width: fit-content; }
+.style-pop .summary, .style-pop .player-card, .style-pop .focus-card, .style-pop .import-card, .style-pop .shop-item, .style-pop .shop-balance, .style-pop .shop-note, .style-pop .source-text, .style-pop .empty { border: 2.5px solid var(--text); border-radius: 10px; box-shadow: 6px 6px 0 color-mix(in srgb, var(--text) 85%, transparent); }
+.style-pop .modal, .style-pop .quiz-modal { border: 2.5px solid var(--text); border-radius: 12px; box-shadow: 7px 7px 0 #00000059; }
+.style-pop .primary { border: 2.5px solid var(--text); border-radius: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: .7px; box-shadow: 4px 4px 0 color-mix(in srgb, var(--text) 85%, transparent); transition: transform .1s ease, box-shadow .1s ease; }
+.style-pop .primary:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 color-mix(in srgb, var(--text) 85%, transparent); }
+.style-pop .primary:active { transform: translate(4px, 4px); box-shadow: 0 0 0 transparent; }
+.style-pop .focus-action, .style-pop .verify-button, .style-pop .parse-btn, .style-pop .demo-btn, .style-pop .sound-toggle, .style-pop .shop-item-body > button { border: 2px solid var(--text); border-radius: 8px; font-weight: 700; box-shadow: 3px 3px 0 color-mix(in srgb, var(--text) 85%, transparent); transition: transform .1s ease, box-shadow .1s ease; }
+.style-pop .focus-action:hover, .style-pop .verify-button:hover, .style-pop .parse-btn:hover, .style-pop .demo-btn:hover, .style-pop .sound-toggle:hover, .style-pop .shop-item-body > button:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 color-mix(in srgb, var(--text) 85%, transparent); }
+.style-pop .focus-action:active, .style-pop .verify-button:active, .style-pop .parse-btn:active, .style-pop .demo-btn:active, .style-pop .sound-toggle:active, .style-pop .shop-item-body > button:active { transform: translate(3px, 3px); box-shadow: 0 0 0 transparent; }
+.style-pop .nav { border-radius: 8px; font-weight: 700; border: 2px solid transparent; }
+.style-pop .nav.active { border-color: var(--text); background: var(--accent-soft); box-shadow: 3px 3px 0 color-mix(in srgb, var(--text) 85%, transparent); }
+.style-pop .check { border-radius: 7px; border: 2.5px solid var(--text); box-shadow: 2px 2px 0 color-mix(in srgb, var(--text) 85%, transparent); transition: transform .1s ease, box-shadow .1s ease; }
+.style-pop .check:active { transform: translate(2px, 2px); box-shadow: none; }
+.style-pop .check.checked { background: var(--accent); border-color: var(--text); }
+.style-pop .risk, .style-pop .step-badge, .style-pop .verified-badge, .style-pop .countdown, .style-pop .player-tag, .style-pop .repeat-tag { border: 2px solid var(--text); border-radius: 6px; font-weight: 800; box-shadow: 2px 2px 0 color-mix(in srgb, var(--text) 85%, transparent); }
+.style-pop .tabs button { font-weight: 700; }
+.style-pop .tabs button.selected { border-bottom: 0; background: var(--text); color: var(--bg); border-radius: 6px; padding: 6px 12px; font-weight: 800; }
+.style-pop .task { border-radius: 8px; padding-left: 10px; padding-right: 10px; transition: background .15s ease, box-shadow .15s ease, transform .15s ease; }
+.style-pop .task:hover { background: var(--surface); box-shadow: 4px 4px 0 color-mix(in srgb, var(--text) 85%, transparent); transform: translate(-2px, -2px); border-bottom-color: transparent; }
+.style-pop .modal input, .style-pop .modal select, .style-pop .modal textarea, .style-pop .quiz-modal textarea, .style-pop .import-card textarea { border: 2.5px solid var(--text); border-radius: 8px; }
+.style-pop input:focus, .style-pop select:focus, .style-pop textarea:focus { border-color: var(--text); box-shadow: 4px 4px 0 color-mix(in srgb, var(--text) 85%, transparent); }
+.style-pop .xp-track { height: 10px; border: 2.5px solid var(--text); border-radius: 6px; background: var(--surface-2); }
+.style-pop .xp-track i { border-radius: 2px; background-image: repeating-linear-gradient(45deg, transparent 0 6px, rgba(255, 255, 255, .35) 6px 12px), linear-gradient(90deg, var(--brand), var(--brand-2)); transition: width .4s ease; }
+.style-pop .sticker { font-size: 50px; color: var(--brand); transform: rotate(-10deg); text-shadow: 4px 4px 0 color-mix(in srgb, var(--brand) 30%, transparent); }
+.style-pop .toast { border: 2.5px solid var(--text); border-radius: 8px; box-shadow: 5px 5px 0 color-mix(in srgb, var(--text) 85%, transparent); font-weight: 700; }
+.style-pop .avatar-frame { border-radius: 12px; border: 2.5px solid var(--text); box-shadow: 3px 3px 0 color-mix(in srgb, var(--text) 85%, transparent); }
+@media (max-width: 650px) {
+  .style-pop h1 { font-size: 26px; }
+  .style-pop .summary, .style-pop .player-card, .style-pop .focus-card, .style-pop .import-card, .style-pop .shop-item { box-shadow: 4px 4px 0 color-mix(in srgb, var(--text) 85%, transparent); }
+  .style-pop .modal, .style-pop .quiz-modal { box-shadow: 4px 4px 0 #00000059; padding: 22px 16px; }
+  .style-pop .primary { box-shadow: 3px 3px 0 color-mix(in srgb, var(--text) 85%, transparent); }
+  .style-pop .task:hover { transform: none; box-shadow: none; }
+}
