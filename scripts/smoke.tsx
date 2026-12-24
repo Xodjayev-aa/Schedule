@@ -89,6 +89,7 @@ async function main() {
   check('starts at 0 XP', xpText() === '0 XP', xpText());
   check('default nametag Novice', tagText() === 'Novice', tagText());
   check('warm paper theme default', shellClass().includes('theme-warm-paper'));
+  check('sound effects enabled by default', document.body.textContent?.includes('Sound on') === true);
 
   console.log('\n[2] Instant quick-complete (no forced quiz)');
   const firstCheck = screen.getAllByRole('button', { name: 'Complete now' })[0];
@@ -268,7 +269,7 @@ async function main() {
   check('outside click closes dropdown', !document.querySelector('.appear-panel'));
   check('no preview chip when not previewing', screen.queryByTitle('Exit style preview') === null);
 
-  console.log('\n[12] Focus Quest timer + 14-day activity heatmap');
+  console.log('\n[12] Focus Quest timer + heatmap — ticks, pause, reload persistence, away-expiry award');
   fireEvent.click(screen.getByRole('button', { name: /My plan/ }));
   await sleep(20);
   check('14-day heatmap rendered', document.querySelectorAll('.heat').length === 14, String(document.querySelectorAll('.heat').length));
@@ -282,6 +283,24 @@ async function main() {
   const pausedAt = document.querySelector('.focus-clock')?.textContent;
   await sleep(1250);
   check('pause holds the clock', document.querySelector('.focus-clock')?.textContent === pausedAt);
+  // reload while paused — remaining time must survive
+  view.unmount(); view = render(<Home />); await sleep(80);
+  check('paused timer survives reload', document.querySelector('.focus-clock')?.textContent === pausedAt, document.querySelector('.focus-clock')?.textContent || '');
+  check('reloaded paused timer offers Start', (screen.queryByRole('button', { name: 'Start focus quest' }) as HTMLElement) !== null);
+  // resume, tick, reload while running — countdown keeps counting from the stored deadline
+  fireEvent.click(screen.getByRole('button', { name: 'Start focus quest' }));
+  await sleep(1300);
+  view.unmount(); view = render(<Home />); await sleep(80);
+  check('running timer resumes after reload', (screen.queryByRole('button', { name: 'Pause focus quest' }) as HTMLElement) !== null);
+  const resumed = document.querySelector('.focus-clock')?.textContent || '';
+  check('resumed clock continues, not reset', resumed.startsWith('24:') && resumed !== '25:00', resumed);
+  // a session that expired while the tab was closed awards +25 XP exactly once
+  localStorage.setItem('questline-focus-end', String(Date.now() - 3000));
+  const xpBefore = parseInt(xpText(), 10) || 0;
+  view.unmount(); view = render(<Home />); await sleep(120);
+  check('expired session awards +25 XP on load', xpText() === `${xpBefore + 25} XP`, xpText());
+  check('completion notice shown', (screen.queryByText(/Focus Quest complete/) as HTMLElement) !== null);
+  check('finished clock shows 00:00', document.querySelector('.focus-clock')?.textContent === '00:00', document.querySelector('.focus-clock')?.textContent || '');
   fireEvent.click(screen.getByRole('button', { name: 'Reset focus quest' }));
   await sleep(60);
   check('reset returns to 25:00', document.querySelector('.focus-clock')?.textContent === '25:00', document.querySelector('.focus-clock')?.textContent || '');
