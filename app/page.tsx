@@ -15,10 +15,17 @@ const NAMETAGS: ShopItem[] = [
 ];
 const BACKGROUNDS: ShopItem[] = [
   { id: 'bg-warm-paper', name: 'Warm Paper', kind: 'Background', cost: 0, theme: 'warm-paper', desc: 'The calm default.' },
-  { id: 'bg-midnight-focus', name: 'Midnight Focus', kind: 'Background', cost: 160, theme: 'midnight-focus', desc: 'Deep navy for late nights.' },
-  { id: 'bg-forest-desk', name: 'Forest Desk', kind: 'Background', cost: 240, theme: 'forest-desk', desc: 'Fresh, grounded green.' },
-  { id: 'bg-sunset-gradient', name: 'Sunset Gradient', kind: 'Background', cost: 340, theme: 'sunset-gradient', desc: 'Warm dusk tones.' },
-  { id: 'bg-ocean-calm', name: 'Ocean Calm', kind: 'Background', cost: 430, theme: 'ocean-calm', desc: 'Cool, steady blue.' },
+  { id: 'bg-midnight-focus', name: 'Midnight Focus', kind: 'Background', cost: 0, theme: 'midnight-focus', desc: 'Deep navy for late nights.' },
+  { id: 'bg-forest-desk', name: 'Forest Desk', kind: 'Background', cost: 0, theme: 'forest-desk', desc: 'Fresh, grounded green.' },
+  { id: 'bg-sunset-gradient', name: 'Sunset Gradient', kind: 'Background', cost: 0, theme: 'sunset-gradient', desc: 'Warm dusk tones.' },
+  { id: 'bg-ocean-calm', name: 'Ocean Calm', kind: 'Background', cost: 0, theme: 'ocean-calm', desc: 'Cool, steady blue.' },
+  { id: 'bg-lavender-dream', name: 'Lavender Dream', kind: 'Background', cost: 0, theme: 'lavender-dream', desc: 'Soft violet calm.' },
+  { id: 'bg-rose-quartz', name: 'Rose Quartz', kind: 'Background', cost: 0, theme: 'rose-quartz', desc: 'Warm rosy glow.' },
+  { id: 'bg-citrus-pop', name: 'Citrus Pop', kind: 'Background', cost: 0, theme: 'citrus-pop', desc: 'Sunny dots and energy.' },
+  { id: 'bg-graphite', name: 'Graphite', kind: 'Background', cost: 0, theme: 'graphite', desc: 'Neutral dark focus.' },
+  { id: 'bg-mint-fresh', name: 'Mint Fresh', kind: 'Background', cost: 0, theme: 'mint-fresh', desc: 'Cool breezy mint.' },
+  { id: 'bg-aurora', name: 'Aurora', kind: 'Background', cost: 0, theme: 'aurora', desc: 'Animated northern lights.' },
+  { id: 'bg-starfield', name: 'Starfield', kind: 'Background', cost: 0, theme: 'starfield', desc: 'A sky full of stars.' },
 ];
 const FRAMES: ShopItem[] = [
   { id: 'frame-mint', name: 'Mint aura', kind: 'Frame', cost: 80, style: 'mint', desc: 'A soft green glow.' },
@@ -43,6 +50,13 @@ const THEME_PREVIEW: Record<string, string> = {
   'forest-desk': 'linear-gradient(135deg,#e7efe6,#bfe0c6)',
   'sunset-gradient': 'linear-gradient(135deg,#ffe3d0,#ffd9e6)',
   'ocean-calm': 'linear-gradient(135deg,#e4eef5,#bfe0ef)',
+  'lavender-dream': 'linear-gradient(135deg,#f7f4fd,#e2d6fb)',
+  'rose-quartz': 'linear-gradient(135deg,#fdf5f7,#f9d9e3)',
+  'citrus-pop': 'linear-gradient(135deg,#fff9e8,#ffe3ad)',
+  'graphite': 'linear-gradient(135deg,#17181c,#33363f)',
+  'mint-fresh': 'linear-gradient(135deg,#f0fbf7,#c9f0e2)',
+  'aurora': 'linear-gradient(135deg,#07131f,#123a2e 55%,#1b2f66)',
+  'starfield': 'linear-gradient(135deg,#05070f,#101a3a)',
 };
 
 /* ---------- small helpers ---------- */
@@ -174,6 +188,7 @@ export default function Home() {
   const [equippedBg, setEquippedBg] = useState('bg-warm-paper');
   const [equippedPack, setEquippedPack] = useState('pack-chime');
   const [previewing, setPreviewing] = useState<{ id: string; prev: 'playful' | 'modern' | 'pop' | 'classic' } | null>(null);
+  const [appearOpen, setAppearOpen] = useState(false);
   const [design, setDesign] = useState<'playful' | 'modern' | 'pop' | 'classic'>('playful');
   const [focusLeft, setFocusLeft] = useState(FOCUS_SECS);
   const [focusRunning, setFocusRunning] = useState(false);
@@ -227,6 +242,14 @@ export default function Home() {
       localStorage.setItem('questline-sound', String(sound));
     }
   }, [tasks, xp, streakDays, unlocked, equippedTag, equippedBg, design, equippedPack, sound, loaded]);
+  useEffect(() => {
+    if (!appearOpen) return;
+    const onDown = (e: MouseEvent) => { const el = e.target as HTMLElement | null; if (!el?.closest?.('.appear-wrap')) setAppearOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setAppearOpen(false); };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [appearOpen]);
   useEffect(() => { if (loaded) setTasks(p => p.map(t => t.recurring && t.done && t.doneAt && t.doneAt < today() ? { ...t, done: false, verifiedAt: undefined } : t)); }, [loaded]);
   useEffect(() => {
     if (loaded && 'setAppBadge' in navigator) {
@@ -517,12 +540,13 @@ export default function Home() {
   }
 
   const designLabel = { playful: 'Playful', modern: 'Modern', pop: 'Pop', classic: 'Classic' }[design];
-  function cycleDesign() {
-    const ownedStyles = SKINS.filter(sk => sk.cost === 0 || unlocked.includes(sk.id)).map(sk => sk.style) as Array<'playful' | 'modern' | 'pop' | 'classic'>;
-    const base = previewing ? previewing.prev : design;
-    const idx = Math.max(0, ownedStyles.indexOf(base));
-    setDesign(ownedStyles[(idx + 1) % ownedStyles.length]);
-    setPreviewing(null);
+  const bgLabel = BACKGROUNDS.find(b => b.id === equippedBg)?.name || 'Warm Paper';
+  function chooseBackground(bg: ShopItem) { setEquippedBg(bg.id); setAppearOpen(false); playTone(); }
+  function chooseStyle(item: ShopItem) {
+    const has = item.cost === 0 || unlocked.includes(item.id);
+    if (has) { equip(item); setPreviewing(null); setNotice(`${item.name} style applied.`); setTimeout(() => setNotice(''), 2500); }
+    else startPreview(item);
+    setAppearOpen(false);
     playTone();
   }
   function startPreview(item: ShopItem) { setPreviewing(p => ({ id: item.id, prev: p ? p.prev : design })); setDesign(((item.style || 'classic') as 'playful' | 'modern' | 'pop' | 'classic')); }
@@ -549,7 +573,31 @@ export default function Home() {
         <div className="date-kicker">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</div>
         <div className="header-actions">
           {previewing && <button className="sound-toggle preview-chip on" onClick={exitPreview} title="Exit style preview"><span>Preview: {designLabel} </span><X size={13} /></button>}
-          <button className="sound-toggle" onClick={cycleDesign} title="Switch design style (owned skins only)"><Palette size={14} /> <span>Style: {designLabel}</span></button>
+          <div className="appear-wrap">
+            <button className={`sound-toggle ${appearOpen ? 'on' : ''}`} onClick={() => setAppearOpen(o => !o)} title="Choose background and style" aria-expanded={appearOpen}><Palette size={14} /> <span>{bgLabel}</span> <ChevronDown size={13} className={`chev ${appearOpen ? 'open' : ''}`} /></button>
+            {appearOpen && <div className="appear-panel" role="menu">
+              <div className="appear-title">Background <em>12 themes</em></div>
+              <div className="appear-grid">{BACKGROUNDS.map(bg => (
+                <button key={bg.id} role="menuitemradio" aria-checked={equippedBg === bg.id} className={`appear-opt ${equippedBg === bg.id ? 'active' : ''}`} onClick={() => chooseBackground(bg)} title={bg.desc}>
+                  <i className="appear-swatch" style={{ background: THEME_PREVIEW[bg.theme || 'warm-paper'] }} />
+                  <span>{bg.name}</span>
+                  {equippedBg === bg.id && <Check size={12} className="tick" />}
+                </button>
+              ))}</div>
+              <div className="appear-title">Design style <em>{SKINS.filter(sk => sk.cost === 0 || unlocked.includes(sk.id)).length} / 4 owned</em></div>
+              <div className="appear-grid skins">{SKINS.map(sk => {
+                const has = sk.cost === 0 || unlocked.includes(sk.id);
+                const active = design === sk.style && !previewing;
+                const previewingThis = previewing?.id === sk.id;
+                return <button key={sk.id} role="menuitemradio" aria-checked={active} className={`appear-opt ${active ? 'active' : ''} ${previewingThis ? 'previewing' : ''} ${!has ? 'locked' : ''}`} onClick={() => chooseStyle(sk)} title={has ? sk.desc : `${sk.name} — ${sk.cost} XP · click to preview`}>
+                  <i className={`appear-swatch skin ${sk.style}`} />
+                  <span>{sk.name}</span>
+                  {!has && <em className="price">{sk.cost} XP</em>}
+                  {active && <Check size={12} className="tick" />}
+                </button>;
+              })}</div>
+            </div>}
+          </div>
           <button className={`sound-toggle ${pushState === 'ready' ? 'on' : ''}`} onClick={pushState === 'ready' ? disablePush : enablePush} disabled={pushBusy || pushState === 'unsupported'} title={pushState === 'unsupported' ? 'Install Chrome on Android to enable web push' : undefined}>{pushState === 'ready' ? '🔔' : pushState === 'setup-required' ? '⚙' : '♧'} <span>{pushBusy ? 'Working…' : pushState === 'ready' ? 'Reminders on' : pushState === 'unsupported' ? 'No push support' : pushState === 'setup-required' ? 'Server setup needed' : 'Enable reminders'}</span></button>
           <button className={`sound-toggle ${sound ? 'on' : ''}`} onClick={() => setSound(v => !v)} title="Toggle sound effects">{sound ? '♫' : '♪'} <span>Sound {sound ? 'on' : 'off'}</span></button>
           <button className="icon-btn" title="In-app deadline reminders"><Bell size={18} /><i /></button>
@@ -677,22 +725,6 @@ export default function Home() {
               <div className="tag-preview" style={{ background: item.color }}><span className="tag-preview-name">{item.name}</span></div>
               <div className="shop-item-body">
                 <span className="item-kind">Nametag</span>
-                <b>{item.name}</b>
-                <div className="item-requirement">{item.cost === 0 ? 'Free' : `${item.cost} XP`}</div>
-                <button disabled={equipped || (!has && locked)} onClick={() => purchase(item)}>{has ? (equipped ? 'Equipped' : 'Equip') : `Unlock for ${item.cost} XP`}</button>
-              </div>
-            </article>;
-          })}</div>
-        </div>
-
-        <div className="shop-section">
-          <div className="shop-section-title"><Palette size={14} /> Dashboard themes</div>
-          <div className="shop-grid">{BACKGROUNDS.map(item => {
-            const has = unlocked.includes(item.id); const equipped = equippedBg === item.id; const locked = xp < item.cost;
-            return <article className={`shop-item ${!has && locked ? 'locked' : ''} ${equipped ? 'is-equipped' : ''}`} key={item.id}>
-              <div className="bg-preview" style={{ background: THEME_PREVIEW[item.theme || 'warm-paper'] }} />
-              <div className="shop-item-body">
-                <span className="item-kind">Background</span>
                 <b>{item.name}</b>
                 <div className="item-requirement">{item.cost === 0 ? 'Free' : `${item.cost} XP`}</div>
                 <button disabled={equipped || (!has && locked)} onClick={() => purchase(item)}>{has ? (equipped ? 'Equipped' : 'Equip') : `Unlock for ${item.cost} XP`}</button>
