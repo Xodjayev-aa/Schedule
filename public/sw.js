@@ -2,7 +2,7 @@ self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data?.text() || '' }; }
   event.waitUntil(self.registration.showNotification(data.title || 'QuestLine reminder', {
-    body: data.body || 'A deadline is coming up.', icon: '/icons/icon-192.png', badge: '/icons/badge-72.png',
+    body: data.body || 'A deadline is coming up.', icon: '/icons/icon-192.png', badge: '/icons/badge-72.png', image: '/icons/og-1200.png',
     tag: 'questline-deadline', renotify: true, data: { url: data.url || '/' },
   }));
 });
