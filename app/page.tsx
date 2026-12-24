@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowDownToLine, Bell, CalendarDays, Check, ChevronDown, CircleHelp, Clock3, Palette, Pause, Play, Plus, RotateCcw, ShieldCheck, Sparkles, Tag, Trash2, Upload, Wand2, X } from 'lucide-react';
+import { ArrowDownToLine, Bell, CalendarDays, Check, ChevronDown, CircleHelp, Clock3, Palette, Pause, Play, Plus, RotateCcw, ShieldCheck, Sparkles, Tag, Trash2, Upload, Volume2, Wand2, X } from 'lucide-react';
 type Task = { id: string; title: string; due: string; hours: number; weight: number; done: boolean; source?: string; theme?: string; studyNotes?: string; quizCount?: number; verifiedAt?: string; recurring?: 'daily' | 'weekly'; doneAt?: string; isStep?: boolean };
-type ShopItem = { id: string; name: string; kind: 'Nametag' | 'Background' | 'Frame'; cost: number; color?: string; theme?: string; style?: string; desc?: string };
+type ShopItem = { id: string; name: string; kind: 'Nametag' | 'Background' | 'Frame' | 'Skin' | 'SoundPack'; cost: number; color?: string; theme?: string; style?: string; desc?: string };
 
 /* ---------- Reward catalog ---------- */
 const NAMETAGS: ShopItem[] = [
@@ -25,6 +25,17 @@ const FRAMES: ShopItem[] = [
   { id: 'tag-starlight', name: 'Starlight', kind: 'Frame', cost: 140, style: 'star', desc: 'Twinkle on your avatar.' },
   { id: 'frame-sunset', name: 'Sunset pulse', kind: 'Frame', cost: 220, style: 'sunset', desc: 'Warm horizon colors.' },
   { id: 'tag-gold', name: 'Gold standard', kind: 'Frame', cost: 320, style: 'gold', desc: 'A touch of gold.' },
+];
+const SKINS: ShopItem[] = [
+  { id: 'style-classic', name: 'Classic', kind: 'Skin', style: 'classic', cost: 0, desc: 'The original clean look.' },
+  { id: 'style-playful', name: 'Playful', kind: 'Skin', style: 'playful', cost: 0, desc: 'Stickers, blobs, and bounce.' },
+  { id: 'style-modern', name: 'Modern', kind: 'Skin', style: 'modern', cost: 150, desc: 'Frosted glass and gradients.' },
+  { id: 'style-pop', name: 'Pop', kind: 'Skin', style: 'pop', cost: 250, desc: 'Comic inks and hard shadows.' },
+];
+const SOUND_PACKS: ShopItem[] = [
+  { id: 'pack-chime', name: 'Classic chime', kind: 'SoundPack', style: 'classic', cost: 0, desc: 'The original single chime.' },
+  { id: 'pack-arcade', name: 'Arcade blips', kind: 'SoundPack', style: 'arcade', cost: 120, desc: 'A quick retro arpeggio.' },
+  { id: 'pack-lofi', name: 'Lo-fi triad', kind: 'SoundPack', style: 'lofi', cost: 180, desc: 'Warm, mellow study tones.' },
 ];
 const THEME_PREVIEW: Record<string, string> = {
   'warm-paper': 'linear-gradient(135deg,#fbfcfa,#eef3ee)',
@@ -161,6 +172,8 @@ export default function Home() {
   const [unlocked, setUnlocked] = useState<string[]>([]);
   const [equippedTag, setEquippedTag] = useState('tag-novice');
   const [equippedBg, setEquippedBg] = useState('bg-warm-paper');
+  const [equippedPack, setEquippedPack] = useState('pack-chime');
+  const [previewing, setPreviewing] = useState<{ id: string; prev: 'playful' | 'modern' | 'pop' | 'classic' } | null>(null);
   const [design, setDesign] = useState<'playful' | 'modern' | 'pop' | 'classic'>('playful');
   const [focusLeft, setFocusLeft] = useState(FOCUS_SECS);
   const [focusRunning, setFocusRunning] = useState(false);
@@ -194,6 +207,7 @@ export default function Home() {
       setUnlocked(unlockedRaw ? JSON.parse(unlockedRaw) : (legacyOwned ?? []));
       setEquippedTag(localStorage.getItem('questline-equippedTag') || 'tag-novice');
       setEquippedBg(localStorage.getItem('questline-equippedBg') || 'bg-warm-paper');
+      setEquippedPack(localStorage.getItem('questline-pack') || 'pack-chime');
       const storedDesign = localStorage.getItem('questline-style');
       if (storedDesign === 'playful' || storedDesign === 'modern' || storedDesign === 'pop' || storedDesign === 'classic') setDesign(storedDesign);
       setSound(localStorage.getItem('questline-sound') === 'true');
@@ -209,9 +223,10 @@ export default function Home() {
       localStorage.setItem('questline-equippedTag', equippedTag);
       localStorage.setItem('questline-equippedBg', equippedBg);
       localStorage.setItem('questline-style', design);
+      localStorage.setItem('questline-pack', equippedPack);
       localStorage.setItem('questline-sound', String(sound));
     }
-  }, [tasks, xp, streakDays, unlocked, equippedTag, equippedBg, design, sound, loaded]);
+  }, [tasks, xp, streakDays, unlocked, equippedTag, equippedBg, design, equippedPack, sound, loaded]);
   useEffect(() => { if (loaded) setTasks(p => p.map(t => t.recurring && t.done && t.doneAt && t.doneAt < today() ? { ...t, done: false, verifiedAt: undefined } : t)); }, [loaded]);
   useEffect(() => {
     if (loaded && 'setAppBadge' in navigator) {
@@ -299,7 +314,25 @@ export default function Home() {
     setNotice(splitSteps ? `Added “${base.title}” with ${extra.length} daily steps.` : 'Task added. Your plan is ready.');
     setTimeout(() => setNotice(''), 3500);
   }
-  function playTone() { if (!sound) return; try { const ctx = new AudioContext(); const osc = ctx.createOscillator(), gain = ctx.createGain(); osc.connect(gain); gain.connect(ctx.destination); osc.frequency.value = 880; gain.gain.setValueAtTime(.08, ctx.currentTime); gain.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + .18); osc.start(); osc.stop(ctx.currentTime + .18); } catch { } }
+  function playTone() {
+    if (!sound) return;
+    try {
+      const ctx = new AudioContext();
+      const pack = equippedPack === 'pack-arcade' ? 'arcade' : equippedPack === 'pack-lofi' ? 'lofi' : 'classic';
+      const notes = pack === 'arcade' ? [880, 1174, 1568] : pack === 'lofi' ? [523, 659, 784] : [880];
+      notes.forEach((freq, i) => {
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.type = pack === 'arcade' ? 'square' : 'sine';
+        const t0 = ctx.currentTime + i * (pack === 'arcade' ? .07 : 0);
+        const dur = pack === 'lofi' ? .4 : pack === 'arcade' ? .09 : .18;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(.08, t0);
+        gain.gain.exponentialRampToValueAtTime(.001, t0 + dur);
+        osc.start(t0); osc.stop(t0 + dur + .02);
+      });
+    } catch { }
+  }
   function toggle(id: string) { const task = tasks.find(t => t.id === id); if (task?.done) setTasks(p => p.map(t => t.id === id ? { ...t, done: false } : t)); }
   function quickComplete(id: string) {
     const task = tasks.find(t => t.id === id); if (!task || task.done) return;
@@ -363,7 +396,7 @@ export default function Home() {
     if (passed && quizTaskId) setTimeout(() => verifyPass(quizTaskId), 500);
   }
   function purchase(item: ShopItem) {
-    const has = unlocked.includes(item.id);
+    const has = item.cost === 0 || unlocked.includes(item.id);
     if (has) { equip(item); setNotice(`${item.name} equipped.`); setTimeout(() => setNotice(''), 3000); return; }
     if (xp < item.cost) { setNotice('Keep completing tasks to unlock this.'); setTimeout(() => setNotice(''), 3000); return; }
     setXp(x => x - item.cost);
@@ -375,6 +408,8 @@ export default function Home() {
   function equip(item: ShopItem) {
     if (item.kind === 'Nametag') setEquippedTag(item.id);
     else if (item.kind === 'Background') setEquippedBg(item.id);
+    else if (item.kind === 'Skin') { setDesign(((item.style || 'classic') as 'playful' | 'modern' | 'pop' | 'classic')); setPreviewing(null); }
+    else if (item.kind === 'SoundPack') setEquippedPack(item.id);
   }
   async function enablePush() {
     setPushBusy(true);
@@ -404,7 +439,7 @@ export default function Home() {
     finally { setPushBusy(false); setTimeout(() => setNotice(''), 3500); }
   }
   function exportPlan() {
-    const data = { version: 2, exportedAt: new Date().toISOString(), tasks, xp, streakDays, unlockedItems: unlocked, equippedTag, equippedBg, sound };
+    const data = { version: 2, exportedAt: new Date().toISOString(), tasks, xp, streakDays, unlockedItems: unlocked, equippedTag, equippedBg, style: design, soundPack: equippedPack, sound };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'questline-plan.json'; a.click(); URL.revokeObjectURL(a.href);
   }
@@ -422,6 +457,8 @@ export default function Home() {
         else if (Array.isArray(data.owned)) setUnlocked(data.owned);
         if (typeof data.equippedTag === 'string') setEquippedTag(data.equippedTag);
         if (typeof data.equippedBg === 'string') setEquippedBg(data.equippedBg);
+        if (data.style === 'playful' || data.style === 'modern' || data.style === 'pop' || data.style === 'classic') setDesign(data.style);
+        if (typeof data.soundPack === 'string') setEquippedPack(data.soundPack);
         if (typeof data.sound === 'boolean') setSound(data.sound);
         setNotice('Plan imported — your progress is restored.');
       } catch { setNotice('Could not read that file. Make sure it’s a QuestLine export.'); }
@@ -479,9 +516,17 @@ export default function Home() {
     setTimeout(() => setNotice(''), 4500);
   }
 
-  const designOrder: Array<'playful' | 'modern' | 'pop' | 'classic'> = ['playful', 'modern', 'pop', 'classic'];
   const designLabel = { playful: 'Playful', modern: 'Modern', pop: 'Pop', classic: 'Classic' }[design];
-  function cycleDesign() { setDesign(d => designOrder[(designOrder.indexOf(d) + 1) % designOrder.length]); playTone(); }
+  function cycleDesign() {
+    const ownedStyles = SKINS.filter(sk => sk.cost === 0 || unlocked.includes(sk.id)).map(sk => sk.style) as Array<'playful' | 'modern' | 'pop' | 'classic'>;
+    const base = previewing ? previewing.prev : design;
+    const idx = Math.max(0, ownedStyles.indexOf(base));
+    setDesign(ownedStyles[(idx + 1) % ownedStyles.length]);
+    setPreviewing(null);
+    playTone();
+  }
+  function startPreview(item: ShopItem) { setPreviewing(p => ({ id: item.id, prev: p ? p.prev : design })); setDesign(((item.style || 'classic') as 'playful' | 'modern' | 'pop' | 'classic')); }
+  function exitPreview() { if (!previewing) return; setDesign(previewing.prev); setPreviewing(null); }
   function resetFocus() { setFocusRunning(false); setFocusLeft(FOCUS_SECS); }
 
   return <main className={`shell theme-${activeBg} style-${design}`}>
@@ -503,7 +548,8 @@ export default function Home() {
       <header>
         <div className="date-kicker">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</div>
         <div className="header-actions">
-          <button className="sound-toggle" onClick={cycleDesign} title="Switch design style"><Palette size={14} /> <span>Style: {designLabel}</span></button>
+          {previewing && <button className="sound-toggle preview-chip on" onClick={exitPreview} title="Exit style preview"><span>Preview: {designLabel} </span><X size={13} /></button>}
+          <button className="sound-toggle" onClick={cycleDesign} title="Switch design style (owned skins only)"><Palette size={14} /> <span>Style: {designLabel}</span></button>
           <button className={`sound-toggle ${pushState === 'ready' ? 'on' : ''}`} onClick={pushState === 'ready' ? disablePush : enablePush} disabled={pushBusy || pushState === 'unsupported'} title={pushState === 'unsupported' ? 'Install Chrome on Android to enable web push' : undefined}>{pushState === 'ready' ? '🔔' : pushState === 'setup-required' ? '⚙' : '♧'} <span>{pushBusy ? 'Working…' : pushState === 'ready' ? 'Reminders on' : pushState === 'unsupported' ? 'No push support' : pushState === 'setup-required' ? 'Server setup needed' : 'Enable reminders'}</span></button>
           <button className={`sound-toggle ${sound ? 'on' : ''}`} onClick={() => setSound(v => !v)} title="Toggle sound effects">{sound ? '♫' : '♪'} <span>Sound {sound ? 'on' : 'off'}</span></button>
           <button className="icon-btn" title="In-app deadline reminders"><Bell size={18} /><i /></button>
@@ -650,6 +696,49 @@ export default function Home() {
                 <b>{item.name}</b>
                 <div className="item-requirement">{item.cost === 0 ? 'Free' : `${item.cost} XP`}</div>
                 <button disabled={equipped || (!has && locked)} onClick={() => purchase(item)}>{has ? (equipped ? 'Equipped' : 'Equip') : `Unlock for ${item.cost} XP`}</button>
+              </div>
+            </article>;
+          })}</div>
+        </div>
+
+        <div className="shop-section">
+          <div className="shop-section-title"><Palette size={14} /> Design skins</div>
+          <div className="shop-grid">{SKINS.map(item => {
+            const has = item.cost === 0 || unlocked.includes(item.id);
+            const equipped = design === item.style && !previewing;
+            const previewingThis = previewing?.id === item.id;
+            const locked = xp < item.cost;
+            return <article className={`shop-item ${!has && locked ? 'locked' : ''} ${equipped || previewingThis ? 'is-equipped' : ''}`} key={item.id}>
+              <div className={`skin-preview ${item.style}`}><span>{item.name}</span></div>
+              <div className="shop-item-body">
+                <span className="item-kind">Skin</span>
+                <b>{item.name}</b>
+                <div className="item-requirement">{item.cost === 0 ? 'Free' : `${item.cost} XP`}</div>
+                <div className="item-actions">
+                  <button disabled={equipped || (!has && locked)} onClick={() => purchase(item)}>{has ? (equipped ? 'Equipped' : 'Equip') : `Unlock for ${item.cost} XP`}</button>
+                  {!equipped && <button className="preview-btn" onClick={() => startPreview(item)}>{previewingThis ? 'Exit preview' : 'Preview'}</button>}
+                </div>
+              </div>
+            </article>;
+          })}</div>
+        </div>
+
+        <div className="shop-section">
+          <div className="shop-section-title"><Volume2 size={14} /> Sound packs</div>
+          <div className="shop-grid">{SOUND_PACKS.map(item => {
+            const has = item.cost === 0 || unlocked.includes(item.id);
+            const equipped = equippedPack === item.id;
+            const locked = xp < item.cost;
+            return <article className={`shop-item ${!has && locked ? 'locked' : ''} ${equipped ? 'is-equipped' : ''}`} key={item.id}>
+              <div className="sound-preview">{item.style === 'arcade' ? '🎮' : item.style === 'lofi' ? '🎧' : '🔔'}</div>
+              <div className="shop-item-body">
+                <span className="item-kind">Sound pack</span>
+                <b>{item.name}</b>
+                <div className="item-requirement">{item.cost === 0 ? 'Free' : `${item.cost} XP`}</div>
+                <div className="item-actions">
+                  <button disabled={equipped || (!has && locked)} onClick={() => purchase(item)}>{has ? (equipped ? 'Equipped' : 'Equip') : `Unlock for ${item.cost} XP`}</button>
+                  {has && <button className="preview-btn" onClick={() => { const prevPack = equippedPack; setEquippedPack(item.id); playTone(); setTimeout(() => setEquippedPack(prevPack), 600); }}>Play</button>}
+                </div>
               </div>
             </article>;
           })}</div>
